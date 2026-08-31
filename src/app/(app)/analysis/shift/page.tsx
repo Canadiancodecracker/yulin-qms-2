@@ -95,7 +95,7 @@ export default async function ShiftPage({ searchParams }: { searchParams: { para
 
   return (
     <>
-      <PageTitle title="班次 / 车间对比分析" sub="定位质量波动的组织来源 —— 三班制（早/中/夜）" />
+      <PageTitle title="成品班次 / 车间对比分析" sub="定位质量波动的组织来源 —— 三班制（早/中/夜）" />
       <Card noPad>
         <FilterBar fields={[
           { name: 'param', label: '检验项目', type: 'select', options: numeric.map((x) => x.code), value: p.code },

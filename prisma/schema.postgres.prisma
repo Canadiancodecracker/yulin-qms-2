@@ -59,6 +59,9 @@ model User {
   ownedOOS         OOS[]            @relation("OOSOwner")
   decidedOOS       OOS[]            @relation("OOSDecider")
   approvedCOAs     COA[]            @relation("COAApprover")
+  rawEnteredLots   RawLot[]         @relation("RawEnteredBy")
+  rawReviewedLots  RawLot[]         @relation("RawReviewedBy")
+  rawResults       RawResult[]      @relation("RawAnalyst")
   auditLogs        AuditLog[]
 
   @@index([role])
@@ -423,4 +426,107 @@ model Notification {
   readAt  DateTime?
 
   @@index([at])
+}
+
+// ------------------------------------------------------------
+// 原料检测
+//
+// 与成品检测分开建模，成品那套（Batch / Sample / TestResult / COA）
+// 保持原样不动。原因：
+//   · 原料是厂内自制的中间物料，不出厂、不发 COA、不定等级，
+//     只判"准不准用"，硬塞进成品模型会把定级引擎和 COA 逻辑搞乱；
+//   · 原料检测项目少、流程短（录入 → 审核），两级即可；
+//   · 但判定仍走同一套 GB/T 8170 修约值比较法（见 src/lib/engine.ts）。
+// ------------------------------------------------------------
+model RawMaterial {
+  id     String  @id @default(cuid())
+  code   String  @unique // CACN2 / CO2
+  name   String // 石灰氮 / 二氧化碳气体
+  nameEn String?
+  kind   String // 固体原料 / 气体
+  unit   String // 吨 / m³
+  icon   String // 界面图标标识：rock / gas
+  // 建记录的单位：批号（自制固体） / 班次（连续气源）
+  lotBy  String
+  note   String?
+  order  Int     @default(0)
+
+  params RawParam[]
+  lots   RawLot[]
+}
+
+model RawParam {
+  id          String  @id @default(cuid())
+  materialId  String
+  code        String // AN / FC / SR / PUR
+  name        String // 有效氮 / 游离电石 / 筛余物 / 二氧化碳纯度
+  unit        String // % 
+  method      String // 检验方法
+  instrument  String?
+  direction   String // ge（不低于） / le（不高于）
+  limitLow    Float? // direction=ge 时的下限
+  limitHigh   Float? // direction=le 时的上限
+  warnLow     Float? // 预警线（内控，比标准严）
+  warnHigh    Float?
+  roundDigits Int     @default(2) // 修约位数
+  showDigits  Int     @default(2)
+  note        String? // 如"80目"、"常压、室温"
+  icon        String  @default("flask")
+  order       Int     @default(0)
+
+  material RawMaterial @relation(fields: [materialId], references: [id])
+  results  RawResult[]
+
+  @@unique([materialId, code])
+}
+
+model RawLot {
+  id         String   @id @default(cuid())
+  code       String   @unique // 记录编号
+  materialId String
+  lotNo      String // 批号（石灰氮自制批号 / CO2 按日期班次）
+  prodDate   DateTime // 生产日期
+  shift      String? // 早 / 中 / 夜
+  workshop   String? // 生产车间 / 工段
+  qty        Float? // 数量
+  status     String // 待检验 / 检验中 / 待审核 / 已退回 / 合格 / 不合格
+
+  enteredById  String?
+  enteredAt    DateTime?
+  reviewedById String?
+  reviewedAt   DateTime?
+  verdict      String? // 合格 / 不合格
+  disposition  String? // 准用 / 让步使用 / 退库处理 / 报废
+  reviewNote   String? // 审核意见 / 退回原因 / 让步理由
+  createdAt    DateTime  @default(now())
+
+  material   RawMaterial @relation(fields: [materialId], references: [id])
+  enteredBy  User?       @relation("RawEnteredBy", fields: [enteredById], references: [id])
+  reviewedBy User?       @relation("RawReviewedBy", fields: [reviewedById], references: [id])
+  results    RawResult[]
+
+  @@index([materialId, prodDate])
+  @@index([status])
+}
+
+model RawResult {
+  id      String @id @default(cuid())
+  lotId   String
+  paramId String
+
+  value        Float?
+  rounded      Float? // 修约后用于判定的值
+  verdict      String // 合格 / 预警 / 超标 / 待检
+  round        Int       @default(1) // 检测轮次，复检追加不覆盖
+  isReportable Boolean   @default(true)
+  analystId    String?
+  testedAt     DateTime?
+  remark       String?
+
+  lot     RawLot   @relation(fields: [lotId], references: [id])
+  param   RawParam @relation(fields: [paramId], references: [id])
+  analyst User?    @relation("RawAnalyst", fields: [analystId], references: [id])
+
+  @@index([lotId])
+  @@index([paramId])
 }

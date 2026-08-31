@@ -34,7 +34,7 @@ export default async function Overview({ searchParams }: { searchParams: { grade
 
   return (
     <>
-      <PageTitle title="质量总览" sub={`规格版本 ${specVersion.code} ${specVersion.version}`} />
+      <PageTitle title="成品质量总览" sub={`规格版本 ${specVersion.code} ${specVersion.version}`} />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-3.5">
         <Kpi label="已完成检验批次" value={tested.length} sub={`共 ${batches.length} 批`} />
         <Kpi label="达到目标等级" value={passed} tone="ok"

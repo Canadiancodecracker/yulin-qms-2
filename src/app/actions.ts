@@ -17,8 +17,10 @@ import {
 } from '@/lib/queries';
 import { evaluateGrade, judge, getSpec, roundGB, specText } from '@/lib/engine';
 import {
-  GRADES, ROLES, USER_STATUS, PRIVILEGED_ROLES, HOME_PATH, type Role,
+  GRADES, ROLES, USER_STATUS, PRIVILEGED_ROLES, HOME_PATH,
+  RAW_DISPOSITION, RAW_USABLE, MAT_CO2, type Role,
 } from '@/lib/constants';
+import { getRawLot, evaluateLot, judgeRaw, type RawParamRow } from '@/lib/raw';
 
 type Result = { ok: boolean; message: string };
 const fail = (m: string): Result => ({ ok: false, message: m });
@@ -1038,4 +1040,221 @@ export async function changeOwnPasswordAction(fd: FormData): Promise<Result> {
   });
   revalidatePath('/', 'layout');
   return done('密码已更新');
+}
+
+/* ============================================================
+   原料检测（石灰氮 / 二氧化碳气体）
+
+   与成品的区别：
+     · 两级流程 —— 化验员录入提交，主任审核判「准用 / 不准用」，
+       不占用成品那条三级放行链；
+     · 不定等级、不发 COA，只判这批料能不能投产；
+     · 但「审核人 ≠ 录入人」这条红线照样守，判定照样走
+       GB/T 8170 修约值比较法。
+   ============================================================ */
+
+/** 生成记录编号：石灰氮按批号，CO₂ 按日期+班次 */
+async function nextRawCode(materialCode: string, prodDate: Date, shift?: string | null) {
+  const d = prodDate.toISOString().slice(0, 10).replace(/-/g, '');
+  const prefix = materialCode === MAT_CO2 ? `CO2-${d}` : `SHD-${d}`;
+  if (materialCode === MAT_CO2 && shift) return `${prefix}-${shift}`;
+  const n = await prisma.rawLot.count({ where: { code: { startsWith: prefix } } });
+  return `${prefix}-${String(n + 1).padStart(2, '0')}`;
+}
+
+/* ---------- 建立检测记录 ---------- */
+export async function createRawLotAction(fd: FormData): Promise<Result> {
+  const u = await requirePermission('rawNew');
+  const materialCode = String(fd.get('materialCode') ?? '');
+  const lotNo = String(fd.get('lotNo') ?? '').trim();
+  const prodDateS = String(fd.get('prodDate') ?? '');
+  const shift = String(fd.get('shift') ?? '').trim() || null;
+  const workshop = String(fd.get('workshop') ?? '').trim() || null;
+  const qtyS = String(fd.get('qty') ?? '').trim();
+
+  const material = await prisma.rawMaterial.findUnique({ where: { code: materialCode } });
+  if (!material) return fail('原料品种不存在');
+  if (!prodDateS) return fail('请选择生产日期');
+  const prodDate = new Date(prodDateS);
+  if (isNaN(prodDate.getTime())) return fail('生产日期格式不对');
+  if (material.lotBy === '批号' && !lotNo) return fail('请填写生产批号');
+  if (material.lotBy === '班次' && !shift) return fail('请选择班次');
+
+  const code = await nextRawCode(materialCode, prodDate, shift);
+  if (await prisma.rawLot.findUnique({ where: { code } }))
+    return fail(`记录 ${code} 已经建过了，请勿重复建立`);
+
+  const qty = qtyS ? Number(qtyS) : null;
+  if (qtyS && (!isFinite(qty!) || qty! < 0)) return fail('数量填得不对');
+
+  await prisma.rawLot.create({
+    data: {
+      code, materialId: material.id,
+      lotNo: lotNo || `${prodDate.toISOString().slice(0, 10)} ${shift ?? ''}`.trim(),
+      prodDate, shift, workshop, qty, status: '待检验',
+    },
+  });
+  await writeAudit(u, {
+    action: '建立原料检测记录', targetType: '原料', targetRef: code,
+    newValue: `${material.name} / 批号 ${lotNo || '—'}${shift ? ` / ${shift}班` : ''}`,
+  });
+  await notify({
+    type: '原料待检', level: 'info',
+    message: `${material.name} ${code} 已登记，等待检测`,
+    roles: ['化验员', '化验室主任'], link: `/raw/${code}`,
+  });
+  revalidatePath('/raw');
+  redirect(`/raw/${code}`);
+}
+
+/* ---------- 录入 / 保存数据 ---------- */
+export async function saveRawResultsAction(fd: FormData): Promise<Result> {
+  const u = await requirePermission('rawEntry');
+  const code = String(fd.get('code') ?? '');
+  const lot = await getRawLot(code);
+  if (!lot) return fail('检测记录不存在');
+  if (['合格', '不合格'].includes(lot.status))
+    return fail(`该记录已审核完成（${lot.status}），如需更改请走复检`);
+
+  let saved = 0;
+  for (const p of lot.material.params) {
+    const raw = String(fd.get(`v_${p.code}`) ?? '').trim();
+    const existing = lot.results.find((r) => r.param.code === p.code && r.isReportable);
+    if (raw === '') continue;
+    const value = Number(raw);
+    if (!isFinite(value)) return fail(`${p.name} 填的不是数字`);
+    if (value < 0) return fail(`${p.name} 不能是负数`);
+
+    const j = judgeRaw(p as RawParamRow, value);
+    const data = {
+      value, rounded: j.rounded ?? null, verdict: j.verdict,
+      analystId: u.id, testedAt: new Date(),
+    };
+    if (existing) await prisma.rawResult.update({ where: { id: existing.id }, data });
+    else
+      await prisma.rawResult.create({
+        data: { lotId: lot.id, paramId: p.id, round: 1, isReportable: true, ...data },
+      });
+    saved++;
+  }
+  if (!saved) return fail('还没填任何数据');
+
+  if (lot.status === '待检验' || lot.status === '已退回')
+    await prisma.rawLot.update({ where: { id: lot.id }, data: { status: '检验中' } });
+
+  revalidatePath(`/raw/${code}`);
+  return done(`已保存 ${saved} 项数据。确认无误后点「提交审核」。`);
+}
+
+/* ---------- 提交审核 ---------- */
+export async function submitRawAction(fd: FormData): Promise<Result> {
+  const u = await requirePermission('rawEntry');
+  const code = String(fd.get('code') ?? '');
+  const credential = String(fd.get('credential') ?? '');
+  if (!(await verifySignature(u.id, credential))) return fail('电子签名失败：密码 / PIN 错误');
+
+  const lot = await getRawLot(code);
+  if (!lot) return fail('检测记录不存在');
+  if (lot.status === '待审核') return fail('该记录已提交，正在等待审核');
+  if (['合格', '不合格'].includes(lot.status)) return fail('该记录已审核完成');
+
+  const ev = evaluateLot(lot);
+  if (ev.missing.length)
+    return fail(`还有 ${ev.missing.length} 项没测：${ev.missing.map((m) => m.param.name).join('、')}`);
+
+  await prisma.rawLot.update({
+    where: { id: lot.id },
+    data: { status: '待审核', enteredById: u.id, enteredAt: new Date() },
+  });
+  await writeAudit(u, {
+    action: '提交原料检测结果', targetType: '原料', targetRef: code,
+    oldValue: lot.status, newValue: '待审核',
+    reason: `系统判定 ${ev.verdict}${ev.failed.length ? `；超标项：${ev.failed.map((f) => f.param.name).join('、')}` : ''}`,
+    signed: true,
+  });
+  await notify({
+    type: '原料待审核', level: ev.verdict === '不合格' ? 'bad' : 'info',
+    message: `${lot.material.name} ${code} 检测完成，系统判定「${ev.verdict}」，等待审核`,
+    roles: ['化验室主任', 'QC&QA经理'], link: `/raw/${code}`,
+  });
+  revalidatePath('/', 'layout');
+  return done('已提交，等待化验室主任审核');
+}
+
+/* ---------- 审核：判准用 / 不准用 ---------- */
+export async function reviewRawAction(fd: FormData): Promise<Result> {
+  const u = await requirePermission('rawReview');
+  const code = String(fd.get('code') ?? '');
+  const disposition = String(fd.get('disposition') ?? '');
+  const note = String(fd.get('note') ?? '').trim();
+  const credential = String(fd.get('credential') ?? '');
+
+  if (!RAW_DISPOSITION.includes(disposition as never)) return fail('请选择处置方式');
+  if (!(await verifySignature(u.id, credential))) return fail('电子签名失败：密码 / PIN 错误');
+
+  const lot = await getRawLot(code);
+  if (!lot) return fail('检测记录不存在');
+  if (lot.status !== '待审核') return fail(`该记录当前状态为「${lot.status}」，不可审核`);
+  /* 红线：审核人 ≠ 录入人 */
+  if (lot.enteredById === u.id)
+    return fail('不可审核本人录入的数据（审核人 ≠ 录入人）。请由 QC&QA 经理审核。');
+
+  const ev = evaluateLot(lot);
+  /* 不合格却判准用 —— 不允许；要用只能走让步使用，并留下理由 */
+  if (ev.verdict === '不合格' && disposition === '准用')
+    return fail('检测结果不合格，不能直接判「准用」。确需投用请选「让步使用」并写明理由。');
+  if (disposition === '让步使用' && !note)
+    return fail('让步使用必须写明理由与限制条件（用于哪个批次、掺用比例等）');
+
+  const usable = RAW_USABLE.includes(disposition);
+  await prisma.rawLot.update({
+    where: { id: lot.id },
+    data: {
+      status: ev.verdict === '不合格' ? '不合格' : '合格',
+      verdict: ev.verdict === '不合格' ? '不合格' : '合格',
+      disposition, reviewNote: note || null,
+      reviewedById: u.id, reviewedAt: new Date(),
+    },
+  });
+  await writeAudit(u, {
+    action: '原料检测审核', targetType: '原料', targetRef: code,
+    oldValue: '待审核', newValue: `${ev.verdict} / ${disposition}`,
+    reason: note || `系统判定 ${ev.verdict}`, signed: true,
+  });
+  if (!usable || ev.verdict === '不合格')
+    await notify({
+      type: '原料不合格', level: 'bad',
+      message: `${lot.material.name} ${code} 判定「${disposition}」，请生产部门注意`,
+      roles: ['化验室主任', 'QC&QA经理'], link: `/raw/${code}`,
+    });
+  revalidatePath('/', 'layout');
+  return done(`已审核：${ev.verdict} · ${disposition}`);
+}
+
+/* ---------- 退回重测 ---------- */
+export async function rejectRawAction(fd: FormData): Promise<Result> {
+  const u = await requirePermission('rawReview');
+  const code = String(fd.get('code') ?? '');
+  const reason = String(fd.get('reason') ?? '').trim();
+  if (!reason) return fail('请写明退回原因');
+
+  const lot = await getRawLot(code);
+  if (!lot) return fail('检测记录不存在');
+  if (lot.status !== '待审核') return fail(`该记录当前状态为「${lot.status}」，不可退回`);
+
+  await prisma.rawLot.update({
+    where: { id: lot.id },
+    data: { status: '已退回', reviewNote: reason },
+  });
+  await writeAudit(u, {
+    action: '退回原料检测', targetType: '原料', targetRef: code,
+    oldValue: '待审核', newValue: '已退回', reason,
+  });
+  await notify({
+    type: '原料退回', level: 'warn',
+    message: `${lot.material.name} ${code} 被退回：${reason}`,
+    roles: ['化验员'], link: `/raw/${code}`,
+  });
+  revalidatePath('/', 'layout');
+  return done('已退回，化验员可重新录入');
 }

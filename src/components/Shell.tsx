@@ -1,97 +1,118 @@
 'use client';
 /* ============================================================
    应用外壳：左侧导航（按角色渲染）+ 顶栏（搜索 / 通知 / 用户）
+
+   导航图标一律用 icons.tsx 里的彩色 SVG，不用单色字符。
+   理由：车间终端上，操作人员靠形状和颜色找菜单比靠读字快得多，
+   而 ▤ ◈ ▦ 这类字符在小屏上根本分不出谁是谁。
    ============================================================ */
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { APP_NAME, APP_SUB, can, type Role, type Permission } from '@/lib/constants';
+import { Icon, type IconName } from '@/components/icons';
 
-export interface NavBadge { review: number; release: number; oos: number; myTasks: number }
+export interface NavBadge { review: number; release: number; oos: number; myTasks: number; raw: number }
 export interface NotifItem { id: string; at: string; type: string; level: string; message: string; link: string }
 
-interface Group { title: string; items: [href: string, label: string, icon: string, perm?: Permission, badge?: number][] }
+type Item = [href: string, label: string, icon: IconName, perm?: Permission, badge?: number];
+interface Group { title: string; items: Item[] }
 
 function navFor(role: Role, b: NavBadge): Group[] {
-  /* 系统管理员：只有账号与审计。按职责分离原则，导航里不出现任何质量菜单 ——
-     菜单上看得见却点不开，比一开始就不给更容易让人误以为是系统坏了。 */
+  /* 系统管理员：只有账号与审计。职责分离，不出现任何质量菜单。 */
   if (role === '系统管理员')
     return [
-      { title: '账号管理', items: [['/users', '用户与权限', '☰', 'users']] },
-      { title: '合规', items: [['/audit', '审计追踪', '⛨', 'audit']] },
+      { title: '账号管理', items: [['/users', '用户与权限', 'people', 'users']] },
+      { title: '合规', items: [['/audit', '审计追踪', 'shield', 'audit']] },
       { title: '系统', items: [
-        ['/settings', '系统设置', '⚙'],
-        ['/change-password', '修改我的密码', '⚿'],
+        ['/settings', '系统设置', 'gear'],
+        ['/change-password', '修改我的密码', 'lock'],
       ] },
     ];
 
   if (role === '销售人员')
     return [
       { title: '销售服务', items: [
-        ['/sales', '批号查询', '▤'],
-        ['/sales/coa', 'COA 下载', '▦'],
-        ['/sales/match', '客户适配查询', '⊞'],
+        ['/sales', '批号查询', 'search'],
+        ['/sales/coa', 'COA 下载', 'doc'],
+        ['/sales/match', '客户适配查询', 'people'],
       ] },
       { title: '帮助', items: [
-        ['/sales/help', '使用说明', '?'],
-        ['/change-password', '修改我的密码', '⚿'],
+        ['/sales/help', '使用说明', 'help'],
+        ['/change-password', '修改我的密码', 'lock'],
       ] },
     ];
 
   const g: Group[] = [
-    { title: '', items: [['/dashboard', '首页 · 质量驾驶舱', '⌂']] },
-    { title: '样品管理', items: [
-      ['/samples/new', '样品登记', '＋', 'sample'],
-      ['/samples', '待检样品', '▤'],
-      ['/samples/retain', '留样管理', '▣'],
-      ['/samples/history', '样品历史', '≡'],
+    { title: '', items: [['/dashboard', '首页 · 质量驾驶舱', 'home']] },
+    /* 原料检测排在成品前面 —— 生产顺序就是先有料再有货 */
+    { title: '原料检测', items: [
+      ['/raw', '原料总览', 'raw', 'rawView', b.raw],
+      ['/raw/new', '新建原料检测', 'plus', 'rawNew'],
+      ['/raw/list', '原料检测记录', 'list', 'rawView'],
     ] },
-    { title: '检验管理', items: [
-      ['/tests/my', '我的检验任务', '✎', undefined, b.myTasks],
-      ['/tests', '全部检验任务', '▤', 'allTasks'],
-      ['/tests/records', '检验记录', '≡'],
-      ['/tests/retest', '复检任务', '↻'],
+    { title: '原料质量分析', items: [
+      ['/raw/analysis', '原料质量总览', 'pie', 'trend'],
+      ['/raw/analysis/trend', '原料趋势分析', 'trend', 'trend'],
+      ['/raw/analysis/spc', '原料 SPC 控制图', 'spc', 'spc'],
+      ['/raw/analysis/shift', '班次 / 车间对比', 'factory', 'trend'],
+    ] },
+    { title: '样品管理', items: [
+      ['/samples/new', '样品登记', 'plus', 'sample'],
+      ['/samples', '待检样品', 'sample'],
+      ['/samples/retain', '留样管理', 'flask'],
+      ['/samples/history', '样品历史', 'list'],
+    ] },
+    { title: '成品检验', items: [
+      ['/tests/my', '我的检验任务', 'flask', undefined, b.myTasks],
+      ['/tests', '全部检验任务', 'list', 'allTasks'],
+      ['/tests/records', '检验记录', 'doc'],
+      ['/tests/retest', '复检任务', 'retest'],
     ] },
     { title: '审核中心', items: [
-      ['/review', '待审核', '◈', undefined, b.review],
-      ['/review/done', '已审核', '✓'],
-      ['/review/rejected', '退回记录', '↩'],
+      ['/review', '待审核', 'review', undefined, b.review],
+      ['/review/done', '已审核', 'check'],
+      ['/review/rejected', '退回记录', 'back'],
     ] },
     { title: '批次放行', items: [
-      ['/release', '待放行', '◆', undefined, b.release],
-      ['/release/done', '已放行', '✓'],
-      ['/release/failed', '不合格批次', '✕'],
+      ['/release', '待放行', 'release', undefined, b.release],
+      ['/release/done', '已放行', 'check'],
+      ['/release/failed', '不合格批次', 'alert'],
     ] },
-    { title: 'OOS 管理', items: [['/oos', 'OOS 列表', '⚠', undefined, b.oos]] },
-    { title: '质量分析', items: [
-      ['/analysis', '质量总览', '▦', 'trend'],
-      ['/analysis/trend', '趋势分析', '∿', 'trend'],
-      ['/analysis/spc', 'SPC 控制图', '⌇', 'spc'],
-      ['/analysis/correlation', '参数相关性', '⁘', 'trend'],
-      ['/analysis/shift', '班次/车间对比', '▥', 'trend'],
-      ['/analysis/monthly', '月度统计', '▤', 'trend'],
+    { title: 'OOS 管理', items: [['/oos', 'OOS 列表', 'alert', undefined, b.oos]] },
+    { title: '成品质量分析', items: [
+      ['/analysis', '成品质量总览', 'pie', 'trend'],
+      ['/analysis/trend', '成品趋势分析', 'trend', 'trend'],
+      ['/analysis/spc', '成品 SPC 控制图', 'spc', 'spc'],
+      ['/analysis/correlation', '参数相关性', 'scatter', 'trend'],
+      ['/analysis/shift', '班次 / 车间对比', 'factory', 'trend'],
+      ['/analysis/monthly', '月度统计', 'calendar', 'trend'],
     ] },
     { title: 'COA 管理', items: [
-      ['/coa', 'COA 列表', '▤'],
-      ['/verify', 'COA 验真', '⛨'],
-      ['/coa/templates', 'COA 模板', '▩'],
+      ['/coa', 'COA 列表', 'doc'],
+      ['/verify', 'COA 验真', 'shield'],
+      ['/coa/templates', 'COA 模板', 'print'],
     ] },
     { title: '规格管理', items: [
-      ['/specs', '产品规格矩阵', '▦', 'specView'],
-      ['/specs/params', '检验项目与方法', '≡', 'specView'],
-      ['/specs/customers', '客户专用规格', '⊞', 'specView'],
-      ['/specs/versions', '规格版本', '◷', 'specView'],
+      ['/specs', '产品规格矩阵', 'spec', 'specView'],
+      ['/specs/params', '检验项目与方法', 'list', 'specView'],
+      ['/specs/customers', '客户专用规格', 'people', 'specView'],
+      ['/specs/versions', '规格版本', 'calendar', 'specView'],
     ] },
     { title: '查询与追溯', items: [
-      ['/sales', '批号查询', '▤'],
-      ['/audit', '审计追踪', '⛨', 'audit'],
+      ['/sales', '批号查询', 'search'],
+      ['/audit', '审计追踪', 'shield', 'audit'],
     ] },
   ];
+
   g.push({
     title: '系统',
     items: can(role, 'users')
-      ? [['/users', '用户与权限', '☰', 'users'], ['/settings', '系统设置', '⚙'], ['/change-password', '修改我的密码', '⚿']]
-      : [['/settings', '系统设置', '⚙'], ['/change-password', '修改我的密码', '⚿']],
+      ? [['/users', '用户与权限', 'people', 'users'],
+         ['/settings', '系统设置', 'gear'],
+         ['/change-password', '修改我的密码', 'lock']]
+      : [['/settings', '系统设置', 'gear'],
+         ['/change-password', '修改我的密码', 'lock']],
   });
   return g;
 }
@@ -120,9 +141,9 @@ export function Shell({
   return (
     <div className="flex h-screen overflow-hidden">
       {/* ---------- 左侧导航 ---------- */}
-      <nav className={`w-[218px] shrink-0 bg-nav flex flex-col overflow-hidden
+      <nav className={`w-[232px] shrink-0 bg-nav flex flex-col overflow-hidden
                        max-md:fixed max-md:inset-y-0 max-md:z-[500] max-md:shadow-2xl max-md:transition-[left]
-                       ${open ? 'max-md:left-0' : 'max-md:-left-[240px]'}`}>
+                       ${open ? 'max-md:left-0' : 'max-md:-left-[250px]'}`}>
         <div className="px-4 py-3.5 border-b border-white/10 flex gap-2.5 items-center">
           <div className="w-[31px] h-[31px] shrink-0 border-[1.5px] border-[#5f9ad6] rounded-[3px]
                           flex items-center justify-center text-[#5f9ad6] font-bold text-[13px]">YL</div>
@@ -140,11 +161,15 @@ export function Shell({
                 const active = pathname === href;
                 return (
                   <Link key={href + label} href={href} onClick={() => setOpen(false)}
-                        className={`flex items-center gap-2.5 px-4 py-[7px] text-[12.5px] border-l-[3px] transition-colors
+                        className={`flex items-center gap-2.5 px-3.5 py-2 text-[12.5px] border-l-[3px] transition-colors
                           ${active ? 'bg-nav-hl text-white border-l-[#5f9ad6] font-semibold'
                                    : 'text-nav-text border-l-transparent hover:bg-nav-hl hover:text-white'}`}>
-                    <span className="w-3.5 text-center opacity-85 text-[11px]">{icon}</span>
-                    <span>{label}</span>
+                    {/* 图标底色浅、导航底色深，衬一层白底才看得清 */}
+                    <span className="w-[22px] h-[22px] rounded-[5px] bg-white/90 shrink-0
+                                     flex items-center justify-center">
+                      <Icon name={icon} size={16} />
+                    </span>
+                    <span className="truncate">{label}</span>
                     {!!badge && (
                       <span className={`ml-auto text-[10px] px-1.5 rounded-lg min-w-[16px] text-center leading-[15px] text-white
                                         ${href.includes('oos') || href === '/review' ? 'bg-[#c0392b]' : 'bg-[#2b6cb0]'}`}>
@@ -165,9 +190,9 @@ export function Shell({
         <header className="h-[50px] shrink-0 bg-white border-b border-line flex items-center px-4 gap-3.5">
           <button className="btn w-8 h-8 p-0 md:hidden" onClick={() => setOpen(true)}>☰</button>
           <form onSubmit={search} className="ml-auto relative">
-            <span className="absolute left-2.5 top-1.5 text-ink-3 text-[12px]">⌕</span>
+            <span className="absolute left-2 top-1.5"><Icon name="search" size={16} /></span>
             <input value={q} onChange={(e) => setQ(e.target.value)}
-                   className="w-[190px] sm:w-[260px] pl-7 pr-2.5 py-1.5 border border-line rounded-[3px]
+                   className="w-[190px] sm:w-[260px] pl-8 pr-2.5 py-1.5 border border-line rounded-[3px]
                               bg-[#f7f9fb] outline-none text-[12px] focus:border-pri focus:bg-white"
                    placeholder="全局搜索：批号 / 样品号 / COA / OOS" />
           </form>
@@ -219,6 +244,10 @@ export function Shell({
                 <div className="text-ink-3">{user.post} · {user.dept}</div>
                 <div className="text-ink-3 font-mono">工号 {user.empNo}</div>
               </div>
+              <Link href="/change-password"
+                    className="block px-3 py-2 text-[12px] hover:bg-[#f4f7fa] border-b border-line-2">
+                修改我的密码
+              </Link>
               <form action={logout}>
                 <button className="w-full text-left px-3 py-2 text-[12px] hover:bg-bad-bg text-bad">退出登录</button>
               </form>

@@ -44,7 +44,7 @@ export default async function TrendPage({ searchParams }: {
 
   return (
     <>
-      <PageTitle title="质量趋势分析" sub={`${p.name}${p.unit ? `（${p.unit}）` : ''} · 规格等级 ${grade}`} />
+      <PageTitle title="成品质量趋势分析" sub={`${p.name}${p.unit ? `（${p.unit}）` : ''} · 规格等级 ${grade}`} />
 
       <Card noPad>
         <FilterBar fields={filterFields} />

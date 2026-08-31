@@ -40,6 +40,33 @@ export const OOS_DECISIONS = [
 export const SHIFTS = ['早', '中', '夜'] as const;
 
 /* ------------------------------------------------------------
+   原料检测
+   ------------------------------------------------------------
+   本厂自制两种原料：
+     · 石灰氮（CaCN₂）—— 固体，按自制批号建检测记录
+     · 二氧化碳气体   —— 连续气源，按班次监测
+   与成品不同：原料不定等级、不发 COA，只判「准不准用」。
+   ------------------------------------------------------------ */
+export const MAT_CACN2 = 'CACN2';
+export const MAT_CO2 = 'CO2';
+
+export const RAW_STATUS = [
+  '待检验', '检验中', '待审核', '已退回', '合格', '不合格',
+] as const;
+export type RawStatus = (typeof RAW_STATUS)[number];
+
+/** 审核通过后对这批料的处置 */
+export const RAW_DISPOSITION = ['准用', '让步使用', '退库处理', '报废'] as const;
+export type RawDisposition = (typeof RAW_DISPOSITION)[number];
+
+/** 哪些处置意味着这批料还能投产 */
+export const RAW_USABLE: readonly string[] = ['准用', '让步使用'];
+
+export const RAW_STATUS_STEP: Record<RawStatus, number> = {
+  待检验: 0, 检验中: 1, 待审核: 2, 已退回: 1, 合格: 3, 不合格: 3,
+};
+
+/* ------------------------------------------------------------
    账号管理
    ------------------------------------------------------------ */
 export const USER_STATUS = ['正常', '禁用', '离职'] as const;
@@ -81,6 +108,10 @@ export type Permission =
   | 'oos' | 'oosFinal' | 'release'
   | 'specView' | 'specEdit' | 'trend' | 'spc' | 'history'
   | 'query' | 'coaDownload' | 'coaTemplate' | 'customerMatch'
+  | 'rawView'      // 查看原料检测记录
+  | 'rawEntry'     // 录入原料检测数据
+  | 'rawReview'    // 审核原料并判准用 / 不准用
+  | 'rawNew'       // 建立原料检测记录（开批 / 开班次）
   | 'users'        // 账号管理：建账号、改资料、停用、重置密码、解锁
   | 'userRole'     // 变更角色 —— 质量责任，不归 IT
   | 'audit';
@@ -88,17 +119,22 @@ export type Permission =
 export const PERMISSIONS: Record<Role, Permission[]> = {
   // 化验员可登记样品：现实中取样与样品登记多由当班化验员完成（夜班主任不在岗），
   // 且登记本身不构成质量判定，全过程有审计追踪。
-  化验员: ['entry', 'submit', 'myTasks', 'sample', 'specView', 'query', 'coaDownload'],
+  化验员: [
+    'entry', 'submit', 'myTasks', 'sample', 'specView', 'query', 'coaDownload',
+    'rawView', 'rawEntry', 'rawNew',
+  ],
   化验室主任: [
     'entry', 'submit', 'myTasks', 'allTasks', 'assign', 'sample',
     'review', 'reject', 'retest', 'correct', 'oos',
     'specView', 'trend', 'spc', 'history', 'query', 'coaDownload', 'customerMatch',
+    'rawView', 'rawEntry', 'rawNew', 'rawReview',
   ],
   'QC&QA经理': [
     'entry', 'submit', 'myTasks', 'allTasks', 'assign', 'sample',
     'review', 'reject', 'retest', 'correct', 'oos', 'oosFinal', 'release',
     'specView', 'specEdit', 'trend', 'spc', 'history',
     'query', 'coaDownload', 'coaTemplate', 'customerMatch',
+    'rawView', 'rawEntry', 'rawNew', 'rawReview',
     'users', 'userRole', 'audit',
   ],
   销售人员: ['query', 'coaDownload', 'customerMatch'],
@@ -125,6 +161,7 @@ export const STATUS_TONE: Record<string, 'ok' | 'warn' | 'bad' | 'info' | 'mute'
   检验完成: 'info', 待审核: 'info', 已审核: 'info', 待放行: 'warn', 已放行: 'ok',
   OOS: 'bad', 复检中: 'warn', 不合格: 'bad', 已关闭: 'mute',
   合格: 'ok', 预警: 'warn', 超标: 'bad', 不检测: 'mute', 待检: 'mute', 降级建议: 'warn',
+  待检验: 'mute', 准用: 'ok', 让步使用: 'warn', 退库处理: 'bad', 报废: 'bad',
   正常: 'ok', 禁用: 'mute', 离职: 'mute', 在库: 'ok', 已复查: 'info',
   现行有效: 'ok', 已失效: 'mute', 待调查: 'warn', 调查中: 'bad',
 };

@@ -28,7 +28,7 @@ export default async function MonthlyPage() {
 
   return (
     <>
-      <PageTitle title="月度统计" sub="按生产月份汇总质量指标" />
+      <PageTitle title="成品月度统计" sub="按生产月份汇总质量指标" />
       <Card title="月度质量汇总" noPad>
         <TableTools tableId="tb-month" filename="月度统计" />
         <div className="tbwrap">

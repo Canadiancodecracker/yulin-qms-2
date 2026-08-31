@@ -45,20 +45,23 @@ model User {
   // ---- 账号安全 ----
   mustChangePassword Boolean   @default(false) // 新建或重置后，首次登录强制改密
   passwordChangedAt  DateTime? // 上次改密时间，用于口令有效期提醒
-  failedAttempts     Int       @default(0)     // 连续输错次数
+  failedAttempts     Int       @default(0) // 连续输错次数
   lockedAt           DateTime? // 锁定时间，达到阈值自动锁定
-  createdByName      String?   // 谁建的这个账号
-  remark             String?   // 备注：入职/转岗/离职说明
+  createdByName      String? // 谁建的这个账号
+  remark             String? // 备注：入职/转岗/离职说明
 
-  sampledSamples   Sample[]         @relation("Sampler")
-  testResults      TestResult[]     @relation("Analyst")
-  workflowEvents   WorkflowEvent[]  @relation("Actor")
-  submittedBatches Batch[]          @relation("SubmittedBy")
-  reviewedBatches  Batch[]          @relation("ReviewedBy")
-  releasedBatches  Batch[]          @relation("ReleasedBy")
-  ownedOOS         OOS[]            @relation("OOSOwner")
-  decidedOOS       OOS[]            @relation("OOSDecider")
-  approvedCOAs     COA[]            @relation("COAApprover")
+  sampledSamples   Sample[]        @relation("Sampler")
+  testResults      TestResult[]    @relation("Analyst")
+  workflowEvents   WorkflowEvent[] @relation("Actor")
+  submittedBatches Batch[]         @relation("SubmittedBy")
+  reviewedBatches  Batch[]         @relation("ReviewedBy")
+  releasedBatches  Batch[]         @relation("ReleasedBy")
+  ownedOOS         OOS[]           @relation("OOSOwner")
+  decidedOOS       OOS[]           @relation("OOSDecider")
+  approvedCOAs     COA[]           @relation("COAApprover")
+  rawEnteredLots   RawLot[]        @relation("RawEnteredBy")
+  rawReviewedLots  RawLot[]        @relation("RawReviewedBy")
+  rawResults       RawResult[]     @relation("RawAnalyst")
   auditLogs        AuditLog[]
 
   @@index([role])
@@ -68,11 +71,11 @@ model User {
 // 产品 / 等级 / 检验项目
 // ------------------------------------------------------------
 model Product {
-  id       String  @id @default(cuid())
-  code     String  @unique // DCDA
-  name     String // 双氰胺
-  nameEn   String // Dicyandiamide
-  active   Boolean @default(true)
+  id     String  @id @default(cuid())
+  code   String  @unique // DCDA
+  name   String // 双氰胺
+  nameEn String // Dicyandiamide
+  active Boolean @default(true)
 
   grades     ProductGrade[]
   parameters TestParameter[]
@@ -94,26 +97,26 @@ model ProductGrade {
 
 /// 检验项目主数据（13 项：基本项 1-9 / 选择项 10-13）
 model TestParameter {
-  id           String  @id @default(cuid())
-  productId    String
-  no           Int // 序号 1-13
-  code         String // DCDA / LOD / ASH ...
-  name         String
-  nameEn       String
-  unit         String
+  id          String  @id @default(cuid())
+  productId   String
+  no          Int // 序号 1-13
+  code        String // DCDA / LOD / ASH ...
+  name        String
+  nameEn      String
+  unit        String
   /// 判定方向：ge=下限型(≥) le=上限型(≤) range=区间型 text=定性
-  direction    String
-  method       String // 检测方法名称
-  instrument   String // 检测仪器编号
-  durationH    Float // 标准检测时间（小时）
-  roundDigits  Int // 判定修约位数（GB/T 8170）
-  showDigits   Int // 显示位数
-  isBase       Boolean @default(true) // 基本项(1-9) / 选择项(10-13)
-  isMust       Boolean @default(true) // 是否必检
-  showOnCoa    Boolean @default(true)
-  inTrend      Boolean @default(true)
-  active       Boolean @default(true)
-  product      Product @relation(fields: [productId], references: [id])
+  direction   String
+  method      String // 检测方法名称
+  instrument  String // 检测仪器编号
+  durationH   Float // 标准检测时间（小时）
+  roundDigits Int // 判定修约位数（GB/T 8170）
+  showDigits  Int // 显示位数
+  isBase      Boolean @default(true) // 基本项(1-9) / 选择项(10-13)
+  isMust      Boolean @default(true) // 是否必检
+  showOnCoa   Boolean @default(true)
+  inTrend     Boolean @default(true)
+  active      Boolean @default(true)
+  product     Product @relation(fields: [productId], references: [id])
 
   @@unique([productId, code])
   @@index([productId, no])
@@ -193,30 +196,30 @@ model CustomerSpecLimit {
 // 批次 / 样品 / 检验方案
 // ------------------------------------------------------------
 model Batch {
-  id             String   @id @default(cuid())
-  code           String   @unique // NX-2026-S1-P001
-  productId      String
-  targetGrade    String // 订单/生产计划设定的目标等级
-  systemGrade    String? // 系统自动判定等级（缓存值，权威值实时计算）
-  finalGrade     String? // 放行时确认的最终等级
-  workshop       String
-  line           String
-  shift          String // 早 / 中 / 夜
-  team           String
-  quantityTon    Float
-  prodDate       DateTime
-  materialLot    String?
-  interLot       String?
-  subLotCount    Int      @default(1)
-  specVersionId  String
-  status         String // 见 constants.ts BATCH_STATUS
-  submittedById  String?
-  submittedAt    DateTime?
-  reviewedById   String?
-  reviewedAt     DateTime?
-  releasedById   String?
-  releasedAt     DateTime?
-  createdAt      DateTime @default(now())
+  id            String    @id @default(cuid())
+  code          String    @unique // NX-2026-S1-P001
+  productId     String
+  targetGrade   String // 订单/生产计划设定的目标等级
+  systemGrade   String? // 系统自动判定等级（缓存值，权威值实时计算）
+  finalGrade    String? // 放行时确认的最终等级
+  workshop      String
+  line          String
+  shift         String // 早 / 中 / 夜
+  team          String
+  quantityTon   Float
+  prodDate      DateTime
+  materialLot   String?
+  interLot      String?
+  subLotCount   Int       @default(1)
+  specVersionId String
+  status        String // 见 constants.ts BATCH_STATUS
+  submittedById String?
+  submittedAt   DateTime?
+  reviewedById  String?
+  reviewedAt    DateTime?
+  releasedById  String?
+  releasedAt    DateTime?
+  createdAt     DateTime  @default(now())
 
   product     Product              @relation(fields: [productId], references: [id])
   specVersion SpecificationVersion @relation(fields: [specVersionId], references: [id])
@@ -338,9 +341,9 @@ model OOS {
   decidedById   String?
   decidedAt     DateTime?
 
-  batch     Batch      @relation(fields: [batchId], references: [id])
-  owner     User       @relation("OOSOwner", fields: [ownerId], references: [id])
-  decidedBy User?      @relation("OOSDecider", fields: [decidedById], references: [id])
+  batch     Batch     @relation(fields: [batchId], references: [id])
+  owner     User      @relation("OOSOwner", fields: [ownerId], references: [id])
+  decidedBy User?     @relation("OOSDecider", fields: [decidedById], references: [id])
   steps     OOSStep[]
 
   @@index([status])
@@ -371,15 +374,15 @@ model COATemplate {
 }
 
 model COA {
-  id            String   @id @default(cuid())
-  no            String   @unique // COA-DCDA-2026-000239
-  batchId       String
-  grade         String
-  templateName  String   @default("标准COA")
-  issuedAt      DateTime @default(now())
-  approvedById  String
-  version       String   @default("V1.0")
-  retestDate    DateTime
+  id           String   @id @default(cuid())
+  no           String   @unique // COA-DCDA-2026-000239
+  batchId      String
+  grade        String
+  templateName String   @default("标准COA")
+  issuedAt     DateTime @default(now())
+  approvedById String
+  version      String   @default("V1.0")
+  retestDate   DateTime
 
   batch      Batch @relation(fields: [batchId], references: [id])
   approvedBy User  @relation("COAApprover", fields: [approvedById], references: [id])
@@ -423,4 +426,107 @@ model Notification {
   readAt  DateTime?
 
   @@index([at])
+}
+
+// ------------------------------------------------------------
+// 原料检测
+//
+// 与成品检测分开建模，成品那套（Batch / Sample / TestResult / COA）
+// 保持原样不动。原因：
+//   · 原料是厂内自制的中间物料，不出厂、不发 COA、不定等级，
+//     只判"准不准用"，硬塞进成品模型会把定级引擎和 COA 逻辑搞乱；
+//   · 原料检测项目少、流程短（录入 → 审核），两级即可；
+//   · 但判定仍走同一套 GB/T 8170 修约值比较法（见 src/lib/engine.ts）。
+// ------------------------------------------------------------
+model RawMaterial {
+  id     String  @id @default(cuid())
+  code   String  @unique // CACN2 / CO2
+  name   String // 石灰氮 / 二氧化碳气体
+  nameEn String?
+  kind   String // 固体原料 / 气体
+  unit   String // 吨 / m³
+  icon   String // 界面图标标识：rock / gas
+  // 建记录的单位：批号（自制固体） / 班次（连续气源）
+  lotBy  String
+  note   String?
+  order  Int     @default(0)
+
+  params RawParam[]
+  lots   RawLot[]
+}
+
+model RawParam {
+  id          String  @id @default(cuid())
+  materialId  String
+  code        String // AN / FC / SR / PUR
+  name        String // 有效氮 / 游离电石 / 筛余物 / 二氧化碳纯度
+  unit        String // % 
+  method      String // 检验方法
+  instrument  String?
+  direction   String // ge（不低于） / le（不高于）
+  limitLow    Float? // direction=ge 时的下限
+  limitHigh   Float? // direction=le 时的上限
+  warnLow     Float? // 预警线（内控，比标准严）
+  warnHigh    Float?
+  roundDigits Int     @default(2) // 修约位数
+  showDigits  Int     @default(2)
+  note        String? // 如"80目"、"常压、室温"
+  icon        String  @default("flask")
+  order       Int     @default(0)
+
+  material RawMaterial @relation(fields: [materialId], references: [id])
+  results  RawResult[]
+
+  @@unique([materialId, code])
+}
+
+model RawLot {
+  id         String   @id @default(cuid())
+  code       String   @unique // 记录编号
+  materialId String
+  lotNo      String // 批号（石灰氮自制批号 / CO2 按日期班次）
+  prodDate   DateTime // 生产日期
+  shift      String? // 早 / 中 / 夜
+  workshop   String? // 生产车间 / 工段
+  qty        Float? // 数量
+  status     String // 待检验 / 检验中 / 待审核 / 已退回 / 合格 / 不合格
+
+  enteredById  String?
+  enteredAt    DateTime?
+  reviewedById String?
+  reviewedAt   DateTime?
+  verdict      String? // 合格 / 不合格
+  disposition  String? // 准用 / 让步使用 / 退库处理 / 报废
+  reviewNote   String? // 审核意见 / 退回原因 / 让步理由
+  createdAt    DateTime  @default(now())
+
+  material   RawMaterial @relation(fields: [materialId], references: [id])
+  enteredBy  User?       @relation("RawEnteredBy", fields: [enteredById], references: [id])
+  reviewedBy User?       @relation("RawReviewedBy", fields: [reviewedById], references: [id])
+  results    RawResult[]
+
+  @@index([materialId, prodDate])
+  @@index([status])
+}
+
+model RawResult {
+  id      String @id @default(cuid())
+  lotId   String
+  paramId String
+
+  value        Float?
+  rounded      Float? // 修约后用于判定的值
+  verdict      String // 合格 / 预警 / 超标 / 待检
+  round        Int       @default(1) // 检测轮次，复检追加不覆盖
+  isReportable Boolean   @default(true)
+  analystId    String?
+  testedAt     DateTime?
+  remark       String?
+
+  lot     RawLot   @relation(fields: [lotId], references: [id])
+  param   RawParam @relation(fields: [paramId], references: [id])
+  analyst User?    @relation("RawAnalyst", fields: [analystId], references: [id])
+
+  @@index([lotId])
+  @@index([paramId])
 }

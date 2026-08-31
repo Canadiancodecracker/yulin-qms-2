@@ -141,6 +141,8 @@ async function main() {
     prisma.specification.deleteMany(), prisma.specificationVersion.deleteMany(),
     prisma.testParameter.deleteMany(), prisma.productGrade.deleteMany(), prisma.product.deleteMany(),
     prisma.customerSpecLimit.deleteMany(), prisma.customer.deleteMany(),
+    prisma.rawResult.deleteMany(), prisma.rawLot.deleteMany(),
+    prisma.rawParam.deleteMany(), prisma.rawMaterial.deleteMany(),
     prisma.auditLog.deleteMany(), prisma.notification.deleteMany(),
     prisma.user.deleteMany(),
   ]);
@@ -457,6 +459,171 @@ async function main() {
     });
   }
 
+  /* ============================================================
+     原料：石灰氮（本厂自制，按批号） / 二氧化碳气体（按班次）
+     ============================================================ */
+  console.log('▸ 原料与原料检验标准 ...');
+
+  const RAW_MATERIALS = [
+    {
+      code: 'CACN2', name: '石灰氮', nameEn: 'Calcium Cyanamide',
+      kind: '固体原料', unit: '吨', icon: 'rock', lotBy: '批号', order: 1,
+      note: '本厂自制，双氰胺生产的主原料',
+      params: [
+        { code: 'AN', name: '有效氮', unit: '%', method: '蒸馏滴定法', instrument: 'YL-DW-01',
+          direction: 'ge', limitLow: 22, limitHigh: null, warnLow: 22.5, warnHigh: null,
+          roundDigits: 1, showDigits: 1, note: null, icon: 'nitrogen', order: 1 },
+        { code: 'FC', name: '游离电石', unit: '%', method: '气量法（乙炔发生）', instrument: 'YL-QL-02',
+          direction: 'le', limitLow: null, limitHigh: 0.3, warnLow: null, warnHigh: 0.25,
+          roundDigits: 2, showDigits: 2, note: '偏高会在水解工序剧烈放热', icon: 'carbide', order: 2 },
+        { code: 'SR', name: '筛余物', unit: '%', method: '筛分法', instrument: 'YL-SF-03',
+          direction: 'le', limitLow: null, limitHigh: 5, warnLow: null, warnHigh: 4,
+          roundDigits: 1, showDigits: 1, note: '80 目标准筛', icon: 'sieve', order: 3 },
+      ],
+    },
+    {
+      code: 'CO2', name: '二氧化碳气体', nameEn: 'Carbon Dioxide',
+      kind: '气体', unit: 'm³', icon: 'gas', lotBy: '班次', order: 2,
+      note: '本厂自制管道气，按班次监测',
+      params: [
+        { code: 'PUR', name: '二氧化碳纯度', unit: '%', method: '气相色谱法', instrument: 'YL-GC-05',
+          direction: 'ge', limitLow: 99, limitHigh: null, warnLow: 99.3, warnHigh: null,
+          roundDigits: 1, showDigits: 1, note: '常压、室温条件下测定', icon: 'gas', order: 1 },
+      ],
+    },
+  ] as const;
+
+  const rawMats: Record<string, { id: string; params: Record<string, string> }> = {};
+  for (const m of RAW_MATERIALS) {
+    const { params, ...rest } = m;
+    const row = await prisma.rawMaterial.create({ data: { ...rest } });
+    const pm: Record<string, string> = {};
+    for (const p of params) {
+      const pr = await prisma.rawParam.create({ data: { ...p, materialId: row.id } });
+      pm[p.code] = pr.id;
+    }
+    rawMats[m.code] = { id: row.id, params: pm };
+  }
+
+  console.log('▸ 原料检测记录（演示数据）...');
+  const day = (n: number) => {
+    const d = new Date('2026-08-31T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() - n);
+    return d;
+  };
+  const two = (n: number) => String(n).padStart(2, '0');
+
+  /* 石灰氮：11 个批号，含 1 个游离电石超标（走让步使用）、1 个待审核、1 个正在检 */
+  const SHD: { back: number; seq: number; an: number | null; fc: number | null; sr: number | null;
+               status: string; disp?: string; note?: string }[] = [
+    { back: 12, seq: 1, an: 23.4, fc: 0.18, sr: 3.2, status: '合格', disp: '准用' },
+    { back: 11, seq: 1, an: 23.1, fc: 0.21, sr: 3.6, status: '合格', disp: '准用' },
+    { back: 10, seq: 1, an: 22.8, fc: 0.19, sr: 4.1, status: '合格', disp: '准用' },
+    { back: 9,  seq: 1, an: 23.6, fc: 0.16, sr: 2.9, status: '合格', disp: '准用' },
+    { back: 8,  seq: 1, an: 22.6, fc: 0.27, sr: 4.4, status: '合格', disp: '准用' },
+    { back: 7,  seq: 1, an: 23.2, fc: 0.22, sr: 3.4, status: '合格', disp: '准用' },
+    { back: 6,  seq: 1, an: 21.8, fc: 0.24, sr: 3.8, status: '不合格', disp: '退库处理',
+      note: '有效氮 21.8%，低于 22% 下限。经查为电石炉配料波动，本批退回原料工段重新处理。' },
+    { back: 5,  seq: 1, an: 23.0, fc: 0.34, sr: 3.5, status: '不合格', disp: '让步使用',
+      note: '游离电石 0.34%，超 0.3% 上限。批准掺用比例不超过 30%，限用于一级品生产，水解工序需减缓加料速度并加强温度监控。' },
+    { back: 4,  seq: 1, an: 23.5, fc: 0.17, sr: 3.1, status: '合格', disp: '准用' },
+    { back: 3,  seq: 1, an: 22.9, fc: 0.20, sr: 3.9, status: '合格', disp: '准用' },
+    { back: 2,  seq: 1, an: 23.3, fc: 0.19, sr: 3.3, status: '待审核' },
+    { back: 1,  seq: 1, an: 23.1, fc: 0.23, sr: null, status: '检验中' },
+    { back: 0,  seq: 1, an: null, fc: null, sr: null, status: '待检验' },
+  ];
+
+  const jd = (dir: string, v: number | null, lo: number | null, hi: number | null,
+              wlo: number | null, whi: number | null, dg: number) => {
+    if (v === null) return { verdict: '待检', rounded: null as number | null };
+    const rv = Number(v.toFixed(dg));
+    if (dir === 'ge') {
+      if (rv < (lo ?? 0)) return { verdict: '超标', rounded: rv };
+      if (wlo !== null && rv < wlo) return { verdict: '预警', rounded: rv };
+      return { verdict: '合格', rounded: rv };
+    }
+    if (rv > (hi ?? 0)) return { verdict: '超标', rounded: rv };
+    if (whi !== null && rv > whi) return { verdict: '预警', rounded: rv };
+    return { verdict: '合格', rounded: rv };
+  };
+
+  const SHD_P = RAW_MATERIALS[0].params;
+  for (const r of SHD) {
+    const d = day(r.back);
+    const ymd = d.toISOString().slice(0, 10);
+    const code = `SHD-${ymd.replace(/-/g, '')}-${two(r.seq)}`;
+    const finished = ['合格', '不合格'].includes(r.status);
+    const lot = await prisma.rawLot.create({
+      data: {
+        code, materialId: rawMats.CACN2.id, lotNo: `SHD-${ymd.replace(/-/g, '')}-${two(r.seq)}`,
+        prodDate: d, workshop: '一车间 电石炉工段', qty: 28 + (r.back % 5) * 1.5,
+        status: r.status,
+        enteredById: r.status === '待检验' ? null : analyst.id,
+        enteredAt: r.status === '待检验' ? null : d,
+        reviewedById: finished ? supervisor.id : null,
+        reviewedAt: finished ? d : null,
+        verdict: finished ? r.status : null,
+        disposition: r.disp ?? null,
+        reviewNote: r.note ?? null,
+      },
+    });
+    for (const [code2, val] of [['AN', r.an], ['FC', r.fc], ['SR', r.sr]] as const) {
+      if (val === null) continue;
+      const p = SHD_P.find((x) => x.code === code2)!;
+      const j = jd(p.direction, val, p.limitLow, p.limitHigh, p.warnLow, p.warnHigh, p.roundDigits);
+      await prisma.rawResult.create({
+        data: {
+          lotId: lot.id, paramId: rawMats.CACN2.params[code2], value: val,
+          rounded: j.rounded, verdict: j.verdict, round: 1, isReportable: true,
+          analystId: analyst.id, testedAt: d,
+        },
+      });
+    }
+  }
+
+  /* 二氧化碳：近 7 天每天三班，含 1 次纯度预警、1 次超标 */
+  const CO2_P = RAW_MATERIALS[1].params[0];
+  const PUR_SERIES: (number | null)[] = [
+    99.6, 99.5, 99.4, 99.7, 99.5, 99.6, 99.3, 99.5, 99.4,
+    99.2, 99.6, 99.5, 98.8, 99.4, 99.5, 99.6, 99.5, 99.7,
+    99.4, 99.5, null,
+  ];
+  let k = 0;
+  for (let back = 6; back >= 0; back--) {
+    for (const shift of ['早', '中', '夜'] as const) {
+      const v = PUR_SERIES[k++] ?? null;
+      const d = day(back);
+      const ymd = d.toISOString().slice(0, 10).replace(/-/g, '');
+      const j = jd('ge', v, CO2_P.limitLow, null, CO2_P.warnLow, null, CO2_P.roundDigits);
+      const status = v === null ? '待检验' : j.verdict === '超标' ? '不合格' : '合格';
+      const lot = await prisma.rawLot.create({
+        data: {
+          code: `CO2-${ymd}-${shift}`, materialId: rawMats.CO2.id,
+          lotNo: `${d.toISOString().slice(0, 10)} ${shift}班`,
+          prodDate: d, shift, workshop: '二车间 制气工段', qty: 4200 + k * 30,
+          status,
+          enteredById: v === null ? null : analyst2.id,
+          enteredAt: v === null ? null : d,
+          reviewedById: v === null ? null : supervisor.id,
+          reviewedAt: v === null ? null : d,
+          verdict: v === null ? null : status,
+          disposition: v === null ? null : j.verdict === '超标' ? '退库处理' : '准用',
+          reviewNote: j.verdict === '超标'
+            ? '纯度 98.8%，低于 99% 下限。经查为制气工段吸收塔液位异常，该时段气体已切出，不得用于生产。'
+            : null,
+        },
+      });
+      if (v !== null)
+        await prisma.rawResult.create({
+          data: {
+            lotId: lot.id, paramId: rawMats.CO2.params.PUR, value: v,
+            rounded: j.rounded, verdict: j.verdict, round: 1, isReportable: true,
+            analystId: analyst2.id, testedAt: d,
+          },
+        });
+    }
+  }
+
   console.log('▸ 通知 ...');
   for (const n of [
     { type: '待审核', level: 'info', message: '批次 NX-2026-S1-P028 已提交，等待审核', roles: '化验室主任,QC&QA经理', link: '/review' },
@@ -465,6 +632,9 @@ async function main() {
     { type: '数据预警', level: 'warn', message: '钙含量连续多批呈上升趋势，已触发 SPC 判异准则', roles: '化验室主任,QC&QA经理', link: '/analysis/spc' },
     { type: '新检验任务', level: 'info', message: '样品 NX-2026-S1-P030 已分配，等待检测', roles: '化验员', link: '/tests/my' },
     { type: '规格', level: 'info', message: '规格 DCDA-SPEC-001 V1.0 将于 2027-12-31 失效', roles: 'QC&QA经理', link: '/specs' },
+    { type: '原料待审核', level: 'info', message: '石灰氮 SHD-20260829-01 检测完成，等待审核', roles: '化验室主任,QC&QA经理', link: '/raw' },
+    { type: '原料不合格', level: 'bad', message: '石灰氮 SHD-20260826-01 游离电石 0.34% 超标，已批准让步使用（掺用≤30%）', roles: '化验室主任,QC&QA经理', link: '/raw' },
+    { type: '原料待检', level: 'info', message: '石灰氮 SHD-20260831-01 已登记，等待检测', roles: '化验员,化验室主任', link: '/raw' },
   ]) await prisma.notification.create({ data: n });
 
   const counts = {
@@ -472,6 +642,8 @@ async function main() {
     检测结果: await prisma.testResult.count(), 规格条目: await prisma.specification.count(),
     COA: await prisma.cOA.count(), OOS: await prisma.oOS.count(),
     审计记录: await prisma.auditLog.count(),
+    原料品种: await prisma.rawMaterial.count(),
+    原料检测记录: await prisma.rawLot.count(),
   };
   console.log('✓ 种子数据完成：', counts);
   console.log('  演示账号（统一密码 / PIN：123456）：analyst / analyst2 / supervisor / qamanager / sales / admin');

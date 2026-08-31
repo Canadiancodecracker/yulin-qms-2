@@ -32,7 +32,7 @@ export default async function SPCPage({ searchParams }: {
 
   return (
     <>
-      <PageTitle title="SPC 控制图" sub="I-MR 单值移动极差图 · Nelson 判异准则" />
+      <PageTitle title="成品 SPC 控制图" sub="I-MR 单值移动极差图 · Nelson 判异准则" />
       <Card noPad>
         <FilterBar fields={[
           { name: 'param', label: '检验项目', type: 'select', options: numeric.map((x) => x.code), value: p.code },

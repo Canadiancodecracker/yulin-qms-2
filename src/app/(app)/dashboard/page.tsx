@@ -5,6 +5,8 @@ import { requireUser } from '@/lib/auth';
 import { getParams, getReportValuesBulk, evaluateBatches, getCurrentSpecVersion, getSpecIndex } from '@/lib/queries';
 import { stats, imr, nelson, movingAverage, getSpec } from '@/lib/engine';
 import { Card, Kpi, Hint, PageTitle, Empty } from '@/components/ui';
+import { ParamIcon, VerdictBadge, Icon, TrafficCard } from '@/components/icons';
+import { listLots } from '@/lib/raw';
 import { BatchTable } from '@/components/BatchTable';
 import { LineChart, BarChart, Legend } from '@/components/charts';
 import { COMPANY, GRADES, can, HOME_PATH } from '@/lib/constants';
@@ -18,6 +20,12 @@ export default async function Dashboard() {
   const params = await getParams();
   const specVersion = await getCurrentSpecVersion();
   const specIndex = await getSpecIndex(specVersion.id);
+
+  /* 原料在生产链条的最上游：料不合格，后面全白干 —— 所以放在驾驶舱靠前的位置 */
+  const rawRows = await listLots({}, 40);
+  const rawPending = rawRows.filter((r) => ['待检验', '检验中', '已退回'].includes(r.lot.status));
+  const rawToReview = rawRows.filter((r) => r.lot.status === '待审核');
+  const rawBad = rawRows.filter((r) => r.lot.status === '不合格');
 
   const batches = await prisma.batch.findMany({
     orderBy: { prodDate: 'asc' },
@@ -79,7 +87,36 @@ export default async function Dashboard() {
         <b> ③ 真 OOS 演示</b> — 批次 <b>NX-2026-S1-P029</b> 双氰胺 99.42% 低于最低标准 → OOS 调查 → 复检 → 首检值永久保留 → 经理最终决定。
       </Hint>
 
-      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 mb-3.5">
+      {/* ---- 原料：生产链条最上游 ---- */}
+      <Card
+        title={<span className="inline-flex items-center gap-2"><Icon name="raw" size={19} />原料检测（石灰氮 / 二氧化碳气体）</span>}
+        right={<Link href="/raw" className="text-pri text-[12px]">进入原料检测 ›</Link>}
+      >
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <TrafficCard label="等着检的" count={rawPending.length} verdict="待检验" sub="还没出结果" />
+          <TrafficCard label="等着审的" count={rawToReview.length} verdict="待审核" sub="数据已提交" />
+          <TrafficCard label="近期不合格" count={rawBad.length} verdict="不合格" sub="不能直接投产" />
+          <TrafficCard label="近期记录" count={rawRows.length} verdict="合格" sub="最近 40 条" />
+        </div>
+        {!!(rawToReview.length || rawBad.length) && (
+          <div className="mt-3 border-t border-line-2 pt-2.5">
+            {[...rawToReview, ...rawBad].slice(0, 5).map(({ lot, ev }) => (
+              <Link key={lot.id} href={`/raw/${lot.code}`}
+                    className="flex items-center gap-2.5 py-1.5 hover:bg-[#f6f9fc] rounded px-1.5">
+                <ParamIcon shape={lot.material.code === 'CO2' ? 'gas' : 'carbide'} size={22} />
+                <span className="font-mono text-[12.5px] text-pri font-semibold">{lot.code}</span>
+                <span className="text-[12.5px]">{lot.material.name}</span>
+                <span className="text-[11.5px] text-ink-3">
+                  {ev.failed.length ? `${ev.failed.map((f) => f.param.name).join('、')} 超标` : '数据已提交，等待审核'}
+                </span>
+                <span className="ml-auto"><VerdictBadge verdict={lot.status} size="sm" /></span>
+              </Link>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 mb-3.5 mt-3.5">
         <Kpi label="本期生产批次" value={batches.length} sub="批 · 全部记录" />
         <Kpi label="已放行" value={released.length} tone="ok"
              sub={`占比 ${batches.length ? ((released.length / batches.length) * 100).toFixed(1) : 0}%`} />
