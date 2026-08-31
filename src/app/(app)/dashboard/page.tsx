@@ -1,17 +1,20 @@
 import Link from 'next/link';
 import { prisma } from '@/lib/db';
+import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { getParams, getReportValuesBulk, evaluateBatches, getCurrentSpecVersion, getSpecIndex } from '@/lib/queries';
 import { stats, imr, nelson, movingAverage, getSpec } from '@/lib/engine';
 import { Card, Kpi, Hint, PageTitle, Empty } from '@/components/ui';
 import { BatchTable } from '@/components/BatchTable';
 import { LineChart, BarChart, Legend } from '@/components/charts';
-import { COMPANY, GRADES } from '@/lib/constants';
+import { COMPANY, GRADES, can, HOME_PATH } from '@/lib/constants';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Dashboard() {
   const user = await requireUser();
+  /* 质量驾驶舱是质量数据。系统管理员不该看见，直接送回账号管理。 */
+  if (!can(user.role, 'query')) redirect(HOME_PATH[user.role] ?? '/users');
   const params = await getParams();
   const specVersion = await getCurrentSpecVersion();
   const specIndex = await getSpecIndex(specVersion.id);

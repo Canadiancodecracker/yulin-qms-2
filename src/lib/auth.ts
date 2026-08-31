@@ -13,7 +13,7 @@ import { redirect } from 'next/navigation';
 import { SignJWT, jwtVerify } from 'jose';
 import bcrypt from 'bcryptjs';
 import { prisma } from './db';
-import { can, type Permission, type Role } from './constants';
+import { can, MAX_FAILED_ATTEMPTS, LOCK_MINUTES, type Permission, type Role } from './constants';
 
 const COOKIE = 'yl_qms_session';
 const secret = () =>
@@ -23,6 +23,8 @@ const ttlHours = () => Number(process.env.SESSION_HOURS || 12);
 export interface SessionUser {
   id: string; loginName: string; name: string; empNo: string;
   role: Role; dept: string; post: string;
+  /** 新建账号或管理员重置密码后为 true，登录后必须先改密码才能干活 */
+  mustChangePassword?: boolean;
 }
 
 /* ---------- 会话 ---------- */
@@ -82,6 +84,7 @@ const readSession = cache(async (): Promise<SessionRead> => {
       user: {
         id: u.id, loginName: u.loginName, name: u.name, empNo: u.empNo,
         role: u.role as Role, dept: u.dept, post: u.post,
+        mustChangePassword: u.mustChangePassword,
       },
       stale: false,
     };
@@ -120,12 +123,74 @@ export async function requirePermission(p: Permission): Promise<SessionUser> {
 /* ---------- 密码 ---------- */
 export const hashPassword = (pw: string) => bcrypt.hash(pw, 10);
 
+/**
+ * 登录校验（含账号锁定）。
+ *
+ * 规则：
+ *   · 连续输错 MAX_FAILED_ATTEMPTS 次 → 自动锁定 LOCK_MINUTES 分钟；
+ *   · 锁定期满自动解除，管理员也可以随时手工解锁；
+ *   · 登录成功清零错误计数；
+ *   · 用户名不存在与密码错误返回同一句提示，不泄露账号是否存在。
+ *
+ * 说明：错误次数按账号累计而非按 IP —— 车间的终端往往共用一条出口 IP，
+ * 按 IP 计数会把整个班组一起锁掉。
+ */
 export async function verifyLogin(loginName: string, password: string) {
+  const generic = { ok: false as const, error: '用户名或密码错误' };
+
   const user = await prisma.user.findUnique({ where: { loginName } });
-  if (!user) return { ok: false as const, error: '用户名或密码错误' };
-  if (user.status !== '正常') return { ok: false as const, error: '该账号已被禁用或已离职' };
-  const ok = await bcrypt.compare(password, user.passwordHash);
-  if (!ok) return { ok: false as const, error: '用户名或密码错误' };
+  if (!user) return generic;
+  if (user.status !== '正常') {
+    return { ok: false as const, error: '该账号已被停用或已离职，请联系管理员' };
+  }
+
+  /* ---- 锁定检查 ---- */
+  if (user.lockedAt) {
+    const passed = (Date.now() - user.lockedAt.getTime()) / 60000;
+    if (passed < LOCK_MINUTES) {
+      const left = Math.max(1, Math.ceil(LOCK_MINUTES - passed));
+      return {
+        ok: false as const,
+        error: `账号已锁定，请 ${left} 分钟后再试，或联系管理员解锁`,
+        locked: true as const,
+      };
+    }
+    /* 锁定期已过，自动解除 */
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { lockedAt: null, failedAttempts: 0 },
+    });
+    user.failedAttempts = 0;
+  }
+
+  /* ---- 口令比对 ---- */
+  if (!(await bcrypt.compare(password, user.passwordHash))) {
+    const n = user.failedAttempts + 1;
+    const lock = n >= MAX_FAILED_ATTEMPTS;
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { failedAttempts: n, lockedAt: lock ? new Date() : null },
+    });
+    if (lock) {
+      return {
+        ok: false as const,
+        error: `密码连续输错 ${MAX_FAILED_ATTEMPTS} 次，账号已锁定 ${LOCK_MINUTES} 分钟；如需立即使用，请联系管理员解锁`,
+        locked: true as const,
+      };
+    }
+    return {
+      ok: false as const,
+      error: `用户名或密码错误（还可再试 ${MAX_FAILED_ATTEMPTS - n} 次，之后账号将被锁定）`,
+    };
+  }
+
+  /* ---- 成功：清零计数 ---- */
+  if (user.failedAttempts !== 0 || user.lockedAt) {
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { failedAttempts: 0, lockedAt: null },
+    });
+  }
   return { ok: true as const, user };
 }
 

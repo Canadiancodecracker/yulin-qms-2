@@ -9,14 +9,16 @@ import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/db';
 import {
   createSession, destroySession, getSession, requireUser, requirePermission,
-  verifyLogin, verifySignature,
+  verifyLogin, verifySignature, hashPassword,
 } from '@/lib/auth';
 import { writeAudit, writeAuditSafe, notify } from '@/lib/audit';
 import {
   getParams, getPlan, getSpecIndex, getReportValues, evaluateBatch, getCurrentSpecVersion, getProduct,
 } from '@/lib/queries';
 import { evaluateGrade, judge, getSpec, roundGB, specText } from '@/lib/engine';
-import { GRADES, type Role } from '@/lib/constants';
+import {
+  GRADES, ROLES, USER_STATUS, PRIVILEGED_ROLES, HOME_PATH, type Role,
+} from '@/lib/constants';
 
 type Result = { ok: boolean; message: string };
 const fail = (m: string): Result => ({ ok: false, message: m });
@@ -43,7 +45,9 @@ export async function loginAction(_prev: unknown, fd: FormData): Promise<{ error
     { id: u.id, loginName: u.loginName, name: u.name, empNo: u.empNo, role: u.role as Role, dept: u.dept, post: u.post },
     { action: '用户登录', targetType: '系统', targetRef: u.loginName, newValue: '登录成功' },
   );
-  redirect(u.role === '销售人员' ? '/sales' : '/dashboard');
+  /* 新账号或刚被重置过密码的，先去改密码，改完再进系统 */
+  if (u.mustChangePassword) redirect('/change-password?first=1');
+  redirect(HOME_PATH[u.role as Role] ?? '/dashboard');
 }
 
 /**
@@ -750,4 +754,288 @@ export async function retainCheckAction(fd: FormData): Promise<Result> {
   });
   revalidatePath('/samples/retain');
   return done('留样复查记录已登记');
+}
+
+/* ============================================================
+   账号管理（系统管理员 / QC&QA 经理）
+
+   职责分离：
+     · 系统管理员管账号（建号、改资料、停用、重置密码、解锁），看不到质量数据；
+     · 变更角色属于质量职责，只有 QC&QA 经理能做，且要电子签名；
+     · 系统管理员不能创建 QC&QA经理 / 系统管理员 账号 —— 防止自我提权；
+     · 不能停用自己，也不能停掉最后一个 QC&QA 经理或最后一个管理员；
+     · 所有账号操作全部落审计追踪。
+   ============================================================ */
+
+const PW_MIN = 8;
+
+/** 口令强度：长度 + 至少两类字符。太弱的口令在车间环境等于没有口令。 */
+function checkPassword(pw: string): string | null {
+  if (pw.length < PW_MIN) return `密码至少 ${PW_MIN} 位`;
+  const kinds = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^a-zA-Z0-9]/].filter((r) => r.test(pw)).length;
+  if (kinds < 2) return '密码需至少包含两类字符（字母 / 数字 / 符号）';
+  if (/^(\d)\1+$/.test(pw)) return '密码不能是重复的同一个数字';
+  if (['12345678', '88888888', 'password', 'abcd1234'].includes(pw.toLowerCase()))
+    return '这是常见弱口令，请换一个';
+  return null;
+}
+
+/** 建号或重置后发的初始口令：好念、好输，但仍然要求首次登录立即更换。 */
+function initialPassword(): string {
+  const n = Math.floor(Math.random() * 9000) + 1000;
+  return `Yl${n}@qms`;
+}
+
+async function loadTarget(id: string) {
+  return prisma.user.findUnique({ where: { id } });
+}
+
+/** 系统里还剩几个「正常」状态的该角色 */
+const activeCount = (role: Role) =>
+  prisma.user.count({ where: { role, status: '正常' } });
+
+/* ---------- 新建账号 ---------- */
+export async function createUserAction(fd: FormData): Promise<Result> {
+  const u = await requirePermission('users');
+
+  const loginName = String(fd.get('loginName') ?? '').trim().toLowerCase();
+  const name = String(fd.get('name') ?? '').trim();
+  const empNo = String(fd.get('empNo') ?? '').trim();
+  const dept = String(fd.get('dept') ?? '').trim();
+  const post = String(fd.get('post') ?? '').trim();
+  const role = String(fd.get('role') ?? '') as Role;
+  const phone = String(fd.get('phone') ?? '').trim() || null;
+  const email = String(fd.get('email') ?? '').trim() || null;
+  const remark = String(fd.get('remark') ?? '').trim() || null;
+
+  if (!loginName || !name || !empNo || !dept || !post) return fail('带 * 的项都要填');
+  if (!/^[a-z][a-z0-9._-]{2,19}$/.test(loginName))
+    return fail('登录名用小写字母开头，3–20 位，只能含字母、数字、. _ -');
+  if (!ROLES.includes(role)) return fail('请选择岗位角色');
+
+  /* 防止自我提权：管理员不能造出经理或另一个管理员 */
+  if (u.role === '系统管理员' && PRIVILEGED_ROLES.includes(role))
+    return fail(`系统管理员不能创建「${role}」账号。这类账号涉及质量最终责任，请由 QC&QA 经理创建。`);
+
+  if (await prisma.user.findUnique({ where: { loginName } }))
+    return fail(`登录名「${loginName}」已被占用`);
+  if (await prisma.user.findUnique({ where: { empNo } }))
+    return fail(`工号「${empNo}」已存在，同一个人不要建两个账号`);
+
+  const pw = initialPassword();
+  const created = await prisma.user.create({
+    data: {
+      loginName, name, empNo, dept, post, role, phone, email, remark,
+      passwordHash: await hashPassword(pw),
+      pinHash: await hashPassword(pw),
+      status: '正常',
+      mustChangePassword: true,
+      createdByName: `${u.name}（${u.role}）`,
+    },
+  });
+
+  await writeAudit(u, {
+    action: '新建账号', targetType: '用户', targetRef: loginName,
+    newValue: `${name} / 工号 ${empNo} / ${dept} ${post} / 角色 ${role}`,
+    reason: remark,
+  });
+  await notify({
+    type: '账号变更', level: 'info',
+    message: `新建账号 ${name}（${role}），由 ${u.name} 创建`,
+    roles: ['QC&QA经理', '系统管理员'], link: '/users',
+  });
+
+  revalidatePath('/users');
+  return done(`账号已建好。请把初始密码交给本人：${pw}（登录名 ${created.loginName}，首次登录必须改密码）`);
+}
+
+/* ---------- 修改资料（不含角色） ---------- */
+export async function updateUserAction(fd: FormData): Promise<Result> {
+  const u = await requirePermission('users');
+  const id = String(fd.get('id') ?? '');
+  const t = await loadTarget(id);
+  if (!t) return fail('账号不存在');
+
+  const name = String(fd.get('name') ?? '').trim();
+  const dept = String(fd.get('dept') ?? '').trim();
+  const post = String(fd.get('post') ?? '').trim();
+  const phone = String(fd.get('phone') ?? '').trim() || null;
+  const email = String(fd.get('email') ?? '').trim() || null;
+  const remark = String(fd.get('remark') ?? '').trim() || null;
+  if (!name || !dept || !post) return fail('姓名、部门、职务不能为空');
+
+  const before = `${t.name} / ${t.dept} ${t.post} / ${t.phone ?? '—'} / ${t.email ?? '—'}`;
+  const after = `${name} / ${dept} ${post} / ${phone ?? '—'} / ${email ?? '—'}`;
+  if (before === after && (t.remark ?? null) === remark) return done('没有改动');
+
+  await prisma.user.update({ where: { id }, data: { name, dept, post, phone, email, remark } });
+  await writeAudit(u, {
+    action: '修改账号资料', targetType: '用户', targetRef: t.loginName,
+    oldValue: before, newValue: after, reason: remark,
+  });
+  revalidatePath('/users');
+  return done('资料已更新');
+}
+
+/* ---------- 变更角色（只有 QC&QA 经理，且要电子签名） ---------- */
+export async function changeUserRoleAction(fd: FormData): Promise<Result> {
+  const u = await requirePermission('userRole');
+  const id = String(fd.get('id') ?? '');
+  const role = String(fd.get('role') ?? '') as Role;
+  const reason = String(fd.get('reason') ?? '').trim();
+  const credential = String(fd.get('credential') ?? '');
+
+  if (!ROLES.includes(role)) return fail('请选择新的岗位角色');
+  if (!reason) return fail('请写明变更原因（转岗 / 兼任 / 授权调整）');
+  if (!(await verifySignature(u.id, credential))) return fail('电子签名失败：密码 / PIN 错误');
+
+  const t = await loadTarget(id);
+  if (!t) return fail('账号不存在');
+  if (t.role === role) return fail('新角色与当前角色相同');
+
+  /* 不能把最后一个质量责任人调走 —— 否则没人能放行、没人能改角色 */
+  if (t.role === 'QC&QA经理' && (await activeCount('QC&QA经理')) <= 1)
+    return fail('这是系统里最后一位 QC&QA 经理，调整角色前请先任命接替人');
+  if (t.role === '系统管理员' && (await activeCount('系统管理员')) <= 1)
+    return fail('这是系统里最后一位系统管理员，调整角色前请先设置接替人');
+  if (t.id === u.id) return fail('不能变更自己的角色，请由另一位 QC&QA 经理操作');
+
+  await prisma.user.update({ where: { id }, data: { role } });
+  await writeAudit(u, {
+    action: '变更岗位角色', targetType: '用户', targetRef: t.loginName,
+    oldValue: t.role, newValue: role, reason, signed: true,
+  });
+  await notify({
+    type: '权限变更', level: 'warn',
+    message: `${t.name} 的岗位角色由「${t.role}」变更为「${role}」`,
+    roles: ['QC&QA经理', '系统管理员'], link: '/users',
+  });
+  revalidatePath('/', 'layout');
+  return done(`已变更为「${role}」。对方下次操作时即刻生效（会话以数据库为准）。`);
+}
+
+/* ---------- 停用 / 恢复 / 离职 ---------- */
+export async function setUserStatusAction(fd: FormData): Promise<Result> {
+  const u = await requirePermission('users');
+  const id = String(fd.get('id') ?? '');
+  const status = String(fd.get('status') ?? '');
+  const reason = String(fd.get('reason') ?? '').trim();
+
+  if (!USER_STATUS.includes(status as never)) return fail('状态取值不合法');
+  const t = await loadTarget(id);
+  if (!t) return fail('账号不存在');
+  if (t.status === status) return fail(`账号已经是「${status}」`);
+  if (status !== '正常' && !reason) return fail('停用或离职必须写明原因');
+
+  if (t.id === u.id) return fail('不能停用自己的账号');
+  if (status !== '正常') {
+    if (t.role === 'QC&QA经理' && (await activeCount('QC&QA经理')) <= 1)
+      return fail('这是最后一位在岗的 QC&QA 经理，停用后将无人可放行批次');
+    if (t.role === '系统管理员' && (await activeCount('系统管理员')) <= 1)
+      return fail('这是最后一位在岗的系统管理员，停用后将无人可管理账号');
+  }
+
+  await prisma.user.update({
+    where: { id },
+    data: {
+      status,
+      /* 恢复在岗时顺手清掉锁定与错误计数 */
+      ...(status === '正常' ? { failedAttempts: 0, lockedAt: null } : {}),
+      remark: reason || t.remark,
+    },
+  });
+  await writeAudit(u, {
+    action: status === '正常' ? '恢复账号' : status === '离职' ? '标记离职' : '停用账号',
+    targetType: '用户', targetRef: t.loginName,
+    oldValue: t.status, newValue: status, reason: reason || null,
+  });
+  revalidatePath('/users');
+  return done(
+    status === '正常'
+      ? `${t.name} 的账号已恢复`
+      : `${t.name} 的账号已${status === '离职' ? '标记离职' : '停用'}，其历史记录与签名一律保留`,
+  );
+}
+
+/* ---------- 重置密码 ---------- */
+export async function resetPasswordAction(fd: FormData): Promise<Result> {
+  const u = await requirePermission('users');
+  const id = String(fd.get('id') ?? '');
+  const reason = String(fd.get('reason') ?? '').trim();
+  const t = await loadTarget(id);
+  if (!t) return fail('账号不存在');
+  if (!reason) return fail('请写明重置原因（忘记密码 / 口令泄露 / 定期更换）');
+
+  const pw = initialPassword();
+  await prisma.user.update({
+    where: { id },
+    data: {
+      passwordHash: await hashPassword(pw),
+      pinHash: await hashPassword(pw),
+      mustChangePassword: true,
+      passwordChangedAt: null,
+      failedAttempts: 0,
+      lockedAt: null,
+    },
+  });
+  await writeAudit(u, {
+    action: '重置密码', targetType: '用户', targetRef: t.loginName,
+    newValue: '密码与电子签名 PIN 已重置，要求首次登录更换', reason,
+  });
+  revalidatePath('/users');
+  return done(`已重置。请当面把新密码交给 ${t.name}：${pw}（同时也是电子签名 PIN，登录后必须更换）`);
+}
+
+/* ---------- 解锁 ---------- */
+export async function unlockUserAction(fd: FormData): Promise<Result> {
+  const u = await requirePermission('users');
+  const id = String(fd.get('id') ?? '');
+  const t = await loadTarget(id);
+  if (!t) return fail('账号不存在');
+  if (!t.lockedAt && t.failedAttempts === 0) return done('该账号当前并未锁定');
+
+  await prisma.user.update({ where: { id }, data: { lockedAt: null, failedAttempts: 0 } });
+  await writeAudit(u, {
+    action: '解锁账号', targetType: '用户', targetRef: t.loginName,
+    oldValue: `连续输错 ${t.failedAttempts} 次`, newValue: '已解锁',
+  });
+  revalidatePath('/users');
+  return done(`${t.name} 的账号已解锁，可以立即登录`);
+}
+
+/* ---------- 本人修改密码 ---------- */
+export async function changeOwnPasswordAction(fd: FormData): Promise<Result> {
+  const u = await requireUser();
+  const oldPw = String(fd.get('oldPassword') ?? '');
+  const newPw = String(fd.get('newPassword') ?? '');
+  const confirm = String(fd.get('confirm') ?? '');
+
+  if (!oldPw || !newPw) return fail('请填写原密码与新密码');
+  if (newPw !== confirm) return fail('两次输入的新密码不一致');
+  if (newPw === oldPw) return fail('新密码不能与原密码相同');
+  const bad = checkPassword(newPw);
+  if (bad) return fail(bad);
+
+  const me = await prisma.user.findUnique({ where: { id: u.id } });
+  if (!me) return fail('账号不存在，请重新登录');
+  if (!(await verifySignature(u.id, oldPw))) return fail('原密码不正确');
+
+  const setPin = String(fd.get('samePin') ?? '') === '1';
+  await prisma.user.update({
+    where: { id: u.id },
+    data: {
+      passwordHash: await hashPassword(newPw),
+      ...(setPin ? { pinHash: await hashPassword(newPw) } : {}),
+      mustChangePassword: false,
+      passwordChangedAt: new Date(),
+      failedAttempts: 0,
+      lockedAt: null,
+    },
+  });
+  await writeAudit(u, {
+    action: '修改本人密码', targetType: '用户', targetRef: u.loginName,
+    newValue: setPin ? '密码与电子签名 PIN 已更新' : '密码已更新',
+  });
+  revalidatePath('/', 'layout');
+  return done('密码已更新');
 }

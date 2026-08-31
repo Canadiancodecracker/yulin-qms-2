@@ -40,6 +40,39 @@ export const OOS_DECISIONS = [
 export const SHIFTS = ['早', '中', '夜'] as const;
 
 /* ------------------------------------------------------------
+   账号管理
+   ------------------------------------------------------------ */
+export const USER_STATUS = ['正常', '禁用', '离职'] as const;
+export type UserStatus = (typeof USER_STATUS)[number];
+
+/** 连续输错几次锁定账号 */
+export const MAX_FAILED_ATTEMPTS = 5;
+/** 锁定后多少分钟自动解除（管理员也可手工解锁） */
+export const LOCK_MINUTES = 30;
+/** 口令建议多少天更换一次 */
+export const PASSWORD_MAX_AGE_DAYS = 90;
+
+/** 建账号时，系统管理员不能直接创建这两类账号（防止自我提权） */
+export const PRIVILEGED_ROLES: Role[] = ['QC&QA经理', '系统管理员'];
+
+/** 各角色登录后的落地页 —— 每个人一进来就是自己该看的那一屏 */
+export const HOME_PATH: Record<Role, string> = {
+  化验员: '/dashboard',
+  化验室主任: '/dashboard',
+  'QC&QA经理': '/dashboard',
+  销售人员: '/sales',
+  系统管理员: '/users',   // 管理员没有质量数据可看，直接落到账号管理
+};
+
+export const ROLE_DESC: Record<Role, string> = {
+  化验员: '录入检测数据、登记样品、提交审核。不能审核自己录的数据，不做放行决定。',
+  化验室主任: '分配任务、审核结果、批准复检、数据更正、OOS 调查。不做最终放行。',
+  'QC&QA经理': '质量最终责任人：放行、OOS 最终决定、规格修订、变更账号角色、审计追踪。',
+  销售人员: '按批号查询已放行批次、下载 COA、客户规格匹配。看不到内部检验过程。',
+  系统管理员: '只管账号与审计追踪。按职责分离原则，看不到任何质量数据。',
+};
+
+/* ------------------------------------------------------------
    权限矩阵 —— 服务端强制校验，非仅界面隐藏
    ------------------------------------------------------------ */
 export type Permission =
@@ -48,7 +81,9 @@ export type Permission =
   | 'oos' | 'oosFinal' | 'release'
   | 'specView' | 'specEdit' | 'trend' | 'spc' | 'history'
   | 'query' | 'coaDownload' | 'coaTemplate' | 'customerMatch'
-  | 'users' | 'audit';
+  | 'users'        // 账号管理：建账号、改资料、停用、重置密码、解锁
+  | 'userRole'     // 变更角色 —— 质量责任，不归 IT
+  | 'audit';
 
 export const PERMISSIONS: Record<Role, Permission[]> = {
   // 化验员可登记样品：现实中取样与样品登记多由当班化验员完成（夜班主任不在岗），
@@ -63,10 +98,14 @@ export const PERMISSIONS: Record<Role, Permission[]> = {
     'entry', 'submit', 'myTasks', 'allTasks', 'assign', 'sample',
     'review', 'reject', 'retest', 'correct', 'oos', 'oosFinal', 'release',
     'specView', 'specEdit', 'trend', 'spc', 'history',
-    'query', 'coaDownload', 'coaTemplate', 'customerMatch', 'users', 'audit',
+    'query', 'coaDownload', 'coaTemplate', 'customerMatch',
+    'users', 'userRole', 'audit',
   ],
   销售人员: ['query', 'coaDownload', 'customerMatch'],
-  系统管理员: ['users', 'audit', 'specView', 'query', 'coaDownload'],
+  /* 职责分离：系统管理员只管账号与审计，看不到任何质量数据。
+     防止 IT 人员越权查看或篡改质量记录，也防止其给自己开质量权限
+     —— 变更角色需要 userRole，只有 QC&QA 经理有。 */
+  系统管理员: ['users', 'audit'],
 };
 
 export function can(role: string | undefined | null, p: Permission): boolean {

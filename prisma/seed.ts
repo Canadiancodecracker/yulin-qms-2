@@ -150,7 +150,15 @@ async function main() {
   const pinHash = await bcrypt.hash(PIN, 10);
   const users: Record<string, { id: string; name: string }> = {};
   for (const u of USERS) {
-    const row = await prisma.user.create({ data: { ...u, passwordHash, pinHash } });
+    const row = await prisma.user.create({
+      data: {
+        ...u, passwordHash, pinHash,
+        /* 演示数据：口令视为刚设置过，账号管理页不误报「超期」 */
+        passwordChangedAt: new Date(),
+        mustChangePassword: false,
+        createdByName: '系统初始化',
+      },
+    });
     users[u.loginName] = { id: row.id, name: row.name };
   }
   const analyst = users['analyst'], analyst2 = users['analyst2'];

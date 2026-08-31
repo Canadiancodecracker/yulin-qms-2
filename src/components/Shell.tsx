@@ -13,6 +13,18 @@ export interface NotifItem { id: string; at: string; type: string; level: string
 interface Group { title: string; items: [href: string, label: string, icon: string, perm?: Permission, badge?: number][] }
 
 function navFor(role: Role, b: NavBadge): Group[] {
+  /* 系统管理员：只有账号与审计。按职责分离原则，导航里不出现任何质量菜单 ——
+     菜单上看得见却点不开，比一开始就不给更容易让人误以为是系统坏了。 */
+  if (role === '系统管理员')
+    return [
+      { title: '账号管理', items: [['/users', '用户与权限', '☰', 'users']] },
+      { title: '合规', items: [['/audit', '审计追踪', '⛨', 'audit']] },
+      { title: '系统', items: [
+        ['/settings', '系统设置', '⚙'],
+        ['/change-password', '修改我的密码', '⚿'],
+      ] },
+    ];
+
   if (role === '销售人员')
     return [
       { title: '销售服务', items: [
@@ -20,7 +32,10 @@ function navFor(role: Role, b: NavBadge): Group[] {
         ['/sales/coa', 'COA 下载', '▦'],
         ['/sales/match', '客户适配查询', '⊞'],
       ] },
-      { title: '帮助', items: [['/sales/help', '使用说明', '?']] },
+      { title: '帮助', items: [
+        ['/sales/help', '使用说明', '?'],
+        ['/change-password', '修改我的密码', '⚿'],
+      ] },
     ];
 
   const g: Group[] = [
@@ -72,7 +87,12 @@ function navFor(role: Role, b: NavBadge): Group[] {
       ['/audit', '审计追踪', '⛨', 'audit'],
     ] },
   ];
-  if (can(role, 'users')) g.push({ title: '系统', items: [['/users', '用户与权限', '☰', 'users'], ['/settings', '系统设置', '⚙']] });
+  g.push({
+    title: '系统',
+    items: can(role, 'users')
+      ? [['/users', '用户与权限', '☰', 'users'], ['/settings', '系统设置', '⚙'], ['/change-password', '修改我的密码', '⚿']]
+      : [['/settings', '系统设置', '⚙'], ['/change-password', '修改我的密码', '⚿']],
+  });
   return g;
 }
 

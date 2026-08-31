@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { getSession } from '@/lib/auth';
-import { APP_NAME, APP_SUB, APP_EN } from '@/lib/constants';
+import { APP_NAME, APP_SUB, APP_EN, HOME_PATH, type Role } from '@/lib/constants';
 import { LoginForm } from './LoginForm';
 
 export const dynamic = 'force-dynamic';
@@ -11,11 +11,12 @@ const DEMO = [
   { login: 'supervisor', name: '李建国', role: '化验室主任' },
   { login: 'qamanager', name: '王秀英', role: 'QC&QA经理' },
   { login: 'sales', name: '陈 涛', role: '销售人员' },
+  { login: 'admin', name: '系统管理员', role: '系统管理员' },
 ];
 
 export default async function LoginPage({ searchParams }: { searchParams: { stale?: string } }) {
   const u = await getSession();
-  if (u) redirect(u.role === '销售人员' ? '/sales' : '/dashboard');
+  if (u) redirect(u.mustChangePassword ? '/change-password?first=1' : (HOME_PATH[u.role as Role] ?? '/dashboard'));
   const stale = searchParams.stale === '1';
 
   return (
