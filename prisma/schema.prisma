@@ -1,0 +1,418 @@
+// ============================================================
+//  煜林质量管理平台 — 数据模型
+//  双氰胺 QC&QA 质量数据管理系统
+//
+//  设计原则：
+//   1. 质量数据禁止物理删除（TestResult / AuditLog / Release / OOS / COA）
+//   2. 复检与更正以新轮次(round)追加，首检原始值永久保留
+//   3. 批次永久绑定其判定时使用的规格版本，新版本不覆盖历史批次
+//   4. 规格不写死在代码中，全部来自 Specification 主数据
+//   5. 产品可扩展 —— 不假定系统只有"双氰胺"一个产品
+//
+//  注：SQLite 不支持 Prisma enum 与 Json，故状态类字段使用 String，
+//      取值在 src/lib/constants.ts 中集中定义。切换 PostgreSQL 时
+//      仅需替换本文件顶部 datasource 的 provider（见 schema.postgres.prisma）。
+// ============================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ------------------------------------------------------------
+// 用户与权限
+// ------------------------------------------------------------
+model User {
+  id           String    @id @default(cuid())
+  loginName    String    @unique
+  name         String
+  empNo        String    @unique
+  dept         String
+  post         String
+  role         String // 化验员 / 化验室主任 / QC&QA经理 / 销售人员 / 系统管理员
+  phone        String?
+  email        String?
+  passwordHash String
+  pinHash      String
+  status       String    @default("正常") // 正常 / 禁用 / 离职
+  createdAt    DateTime  @default(now())
+  lastLoginAt  DateTime?
+
+  sampledSamples   Sample[]         @relation("Sampler")
+  testResults      TestResult[]     @relation("Analyst")
+  workflowEvents   WorkflowEvent[]  @relation("Actor")
+  submittedBatches Batch[]          @relation("SubmittedBy")
+  reviewedBatches  Batch[]          @relation("ReviewedBy")
+  releasedBatches  Batch[]          @relation("ReleasedBy")
+  ownedOOS         OOS[]            @relation("OOSOwner")
+  decidedOOS       OOS[]            @relation("OOSDecider")
+  approvedCOAs     COA[]            @relation("COAApprover")
+  auditLogs        AuditLog[]
+
+  @@index([role])
+}
+
+// ------------------------------------------------------------
+// 产品 / 等级 / 检验项目
+// ------------------------------------------------------------
+model Product {
+  id       String  @id @default(cuid())
+  code     String  @unique // DCDA
+  name     String // 双氰胺
+  nameEn   String // Dicyandiamide
+  active   Boolean @default(true)
+
+  grades     ProductGrade[]
+  parameters TestParameter[]
+  specs      SpecificationVersion[]
+  batches    Batch[]
+}
+
+model ProductGrade {
+  id        String  @id @default(cuid())
+  productId String
+  name      String // 电子级 / 医药级 / 优+级 / 优级品 / 一级品 / 合格品
+  rank      Int // 1 = 最高等级
+  active    Boolean @default(true)
+  product   Product @relation(fields: [productId], references: [id])
+
+  @@unique([productId, name])
+  @@index([productId, rank])
+}
+
+/// 检验项目主数据（13 项：基本项 1-9 / 选择项 10-13）
+model TestParameter {
+  id           String  @id @default(cuid())
+  productId    String
+  no           Int // 序号 1-13
+  code         String // DCDA / LOD / ASH ...
+  name         String
+  nameEn       String
+  unit         String
+  /// 判定方向：ge=下限型(≥) le=上限型(≤) range=区间型 text=定性
+  direction    String
+  method       String // 检测方法名称
+  instrument   String // 检测仪器编号
+  durationH    Float // 标准检测时间（小时）
+  roundDigits  Int // 判定修约位数（GB/T 8170）
+  showDigits   Int // 显示位数
+  isBase       Boolean @default(true) // 基本项(1-9) / 选择项(10-13)
+  isMust       Boolean @default(true) // 是否必检
+  showOnCoa    Boolean @default(true)
+  inTrend      Boolean @default(true)
+  active       Boolean @default(true)
+  product      Product @relation(fields: [productId], references: [id])
+
+  @@unique([productId, code])
+  @@index([productId, no])
+}
+
+// ------------------------------------------------------------
+// 规格与版本
+// ------------------------------------------------------------
+model SpecificationVersion {
+  id            String    @id @default(cuid())
+  code          String // DCDA-SPEC-001
+  version       String // V1.0
+  productId     String
+  effectiveFrom DateTime
+  effectiveTo   DateTime?
+  approvedBy    String
+  approvedAt    DateTime
+  status        String    @default("现行有效") // 现行有效 / 已失效 / 待批准
+  sourceForm    String? // 来源单据编号 QES/JL-8.5.2-01/A
+
+  product Product         @relation(fields: [productId], references: [id])
+  specs   Specification[]
+  batches Batch[]
+
+  @@unique([code, version])
+}
+
+/// 单条规格：某版本 × 某等级 × 某项目
+/// notTested = true 对应报告单上的 "/"（该等级不检测、不作要求）
+model Specification {
+  id         String  @id @default(cuid())
+  versionId  String
+  gradeName  String
+  paramCode  String
+  limitLow   Float? // 下限（ge / range 使用）
+  limitHigh  Float? // 上限（le / range 使用）
+  textValue  String? // 定性项目的期望值，如"白色结晶"
+  warnLow    Float? // 内部预警下限
+  warnHigh   Float? // 内部预警上限
+  notTested  Boolean @default(false)
+  isCritical Boolean @default(false)
+
+  version SpecificationVersion @relation(fields: [versionId], references: [id])
+
+  @@unique([versionId, gradeName, paramCode])
+  @@index([versionId, paramCode])
+}
+
+// ------------------------------------------------------------
+// 客户与客户专用规格
+// ------------------------------------------------------------
+model Customer {
+  id            String  @id @default(cuid())
+  code          String  @unique
+  name          String
+  shortName     String
+  requiredGrade String
+  specVersion   String
+  active        Boolean @default(true)
+
+  limits CustomerSpecLimit[]
+}
+
+model CustomerSpecLimit {
+  id         String @id @default(cuid())
+  customerId String
+  paramCode  String
+  limitLow   Float?
+  limitHigh  Float?
+
+  customer Customer @relation(fields: [customerId], references: [id])
+
+  @@unique([customerId, paramCode])
+}
+
+// ------------------------------------------------------------
+// 批次 / 样品 / 检验方案
+// ------------------------------------------------------------
+model Batch {
+  id             String   @id @default(cuid())
+  code           String   @unique // NX-2026-S1-P001
+  productId      String
+  targetGrade    String // 订单/生产计划设定的目标等级
+  systemGrade    String? // 系统自动判定等级（缓存值，权威值实时计算）
+  finalGrade     String? // 放行时确认的最终等级
+  workshop       String
+  line           String
+  shift          String // 早 / 中 / 夜
+  team           String
+  quantityTon    Float
+  prodDate       DateTime
+  materialLot    String?
+  interLot       String?
+  subLotCount    Int      @default(1)
+  specVersionId  String
+  status         String // 见 constants.ts BATCH_STATUS
+  submittedById  String?
+  submittedAt    DateTime?
+  reviewedById   String?
+  reviewedAt     DateTime?
+  releasedById   String?
+  releasedAt     DateTime?
+  createdAt      DateTime @default(now())
+
+  product     Product              @relation(fields: [productId], references: [id])
+  specVersion SpecificationVersion @relation(fields: [specVersionId], references: [id])
+  submittedBy User?                @relation("SubmittedBy", fields: [submittedById], references: [id])
+  reviewedBy  User?                @relation("ReviewedBy", fields: [reviewedById], references: [id])
+  releasedBy  User?                @relation("ReleasedBy", fields: [releasedById], references: [id])
+
+  samples   Sample[]
+  planItems TestPlanItem[]
+  results   TestResult[]
+  events    WorkflowEvent[]
+  oos       OOS[]
+  coas      COA[]
+
+  @@index([status])
+  @@index([prodDate])
+}
+
+model Sample {
+  id             String    @id @default(cuid())
+  code           String    @unique // DCDA-260817-001
+  batchId        String
+  type           String // 待检样 / 留样
+  sampledAt      DateTime
+  samplePoint    String
+  samplerId      String
+  quantity       String
+  status         String    @default("已取样")
+  retainPosition String?
+  retainQty      String?
+  retainExpireAt DateTime?
+  retainStatus   String? // 在库 / 已复查 / 已销毁
+  lastCheckedAt  DateTime?
+
+  batch   Batch @relation(fields: [batchId], references: [id])
+  sampler User  @relation("Sampler", fields: [samplerId], references: [id])
+
+  @@index([batchId])
+}
+
+/// 检验方案：按客户要求勾选本批次需要检测的项目
+model TestPlanItem {
+  id        String  @id @default(cuid())
+  batchId   String
+  paramCode String
+  selected  Boolean @default(false)
+
+  batch Batch @relation(fields: [batchId], references: [id])
+
+  @@unique([batchId, paramCode])
+}
+
+/// 检测结果 —— 禁止物理删除
+/// 复检 / 更正以 round 递增追加；同一项目同一时刻只有一条 isReportable = true
+model TestResult {
+  id           String   @id @default(cuid())
+  batchId      String
+  paramCode    String
+  rawValue     Float? // 原始录入值（趋势与 SPC 使用）
+  textValue    String? // 定性项目结果
+  roundedValue Float? // GB/T 8170 修约后判定值（COA 使用）
+  round        Int      @default(1)
+  resultType   String   @default("首检") // 首检 / 复检 / 更正 / 重新取样检
+  isReportable Boolean  @default(true)
+  verdict      String   @default("待判") // 合格 / 预警 / 超标 / 不检测
+  analystId    String
+  testedAt     DateTime @default(now())
+  instrument   String
+  method       String
+  durationH    Float
+  note         String?
+  oosNo        String?
+  createdAt    DateTime @default(now())
+
+  batch   Batch @relation(fields: [batchId], references: [id])
+  analyst User  @relation("Analyst", fields: [analystId], references: [id])
+
+  @@index([batchId, paramCode])
+  @@index([isReportable])
+}
+
+/// 流转事件：提交 / 审核 / 退回 / 放行 / 拒绝 / 降级批准 —— 禁止物理删除
+model WorkflowEvent {
+  id         String   @id @default(cuid())
+  batchId    String
+  action     String
+  fromStatus String
+  toStatus   String
+  actorId    String
+  reason     String?
+  signed     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  batch Batch @relation(fields: [batchId], references: [id])
+  actor User  @relation("Actor", fields: [actorId], references: [id])
+
+  @@index([batchId])
+}
+
+// ------------------------------------------------------------
+// OOS 调查
+// ------------------------------------------------------------
+model OOS {
+  id            String    @id @default(cuid())
+  no            String    @unique // OOS-DCDA-2026-001
+  batchId       String
+  paramCode     String
+  paramName     String
+  specText      String
+  originalValue Float
+  unit          String
+  foundAt       DateTime  @default(now())
+  status        String    @default("待调查") // 待调查 / 调查中 / 已关闭
+  phase         String    @default("发现")
+  ownerId       String
+  causeCategory String?
+  conclusion    String?
+  decision      String? // 放行 / 不放行 / 重新取样 / 复检 / 返工 / 降级 / 报废 / 继续调查
+  decidedById   String?
+  decidedAt     DateTime?
+
+  batch     Batch      @relation(fields: [batchId], references: [id])
+  owner     User       @relation("OOSOwner", fields: [ownerId], references: [id])
+  decidedBy User?      @relation("OOSDecider", fields: [decidedById], references: [id])
+  steps     OOSStep[]
+
+  @@index([status])
+}
+
+model OOSStep {
+  id        String   @id @default(cuid())
+  oosId     String
+  at        DateTime @default(now())
+  actorName String
+  action    String
+  note      String?
+
+  oos OOS @relation(fields: [oosId], references: [id])
+
+  @@index([oosId])
+}
+
+// ------------------------------------------------------------
+// COA
+// ------------------------------------------------------------
+model COATemplate {
+  id          String  @id @default(cuid())
+  name        String  @unique
+  description String
+  paramCodes  String // 逗号分隔；空 = 全部已检项目
+  active      Boolean @default(true)
+}
+
+model COA {
+  id            String   @id @default(cuid())
+  no            String   @unique // COA-DCDA-2026-000239
+  batchId       String
+  grade         String
+  templateName  String   @default("标准COA")
+  issuedAt      DateTime @default(now())
+  approvedById  String
+  version       String   @default("V1.0")
+  retestDate    DateTime
+
+  batch      Batch @relation(fields: [batchId], references: [id])
+  approvedBy User  @relation("COAApprover", fields: [approvedById], references: [id])
+
+  @@index([batchId])
+}
+
+// ------------------------------------------------------------
+// 审计追踪 —— 只读，任何角色不可修改或删除
+// ------------------------------------------------------------
+model AuditLog {
+  id         String   @id @default(cuid())
+  at         DateTime @default(now())
+  actorId    String?
+  actorName  String
+  actorRole  String
+  action     String
+  targetType String
+  targetRef  String
+  oldValue   String?
+  newValue   String?
+  reason     String?
+  ip         String?
+  device     String?
+  signed     Boolean  @default(false)
+
+  actor User? @relation(fields: [actorId], references: [id])
+
+  @@index([at])
+  @@index([targetRef])
+}
+
+model Notification {
+  id      String    @id @default(cuid())
+  at      DateTime  @default(now())
+  type    String
+  level   String // info / warn / bad / ok
+  message String
+  roles   String // 逗号分隔的角色列表
+  link    String
+  readAt  DateTime?
+
+  @@index([at])
+}

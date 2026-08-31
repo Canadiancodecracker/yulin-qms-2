@@ -1,0 +1,2721 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>煜林质量管理平台 — 双氰胺 QC&QA 质量数据管理系统</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+--bg:#f2f4f7;--panel:#fff;--ink:#1b2430;--ink2:#4a5768;--ink3:#7b8794;
+--line:#dfe3e9;--line2:#eef1f5;
+--nav:#1e2a3a;--nav2:#16202c;--navhl:#2b3b50;--navtext:#b9c4d2;
+--pri:#1f5fa8;--pri2:#17497f;--prisoft:#e8f0f9;
+--ok:#2f7d4f;--okbg:#e9f4ed;
+--warn:#a76a00;--warnbg:#fdf3e2;
+--bad:#b3261e;--badbg:#fbeceb;
+--info:#1f5fa8;--infobg:#e8f0f9;
+--mute:#6b7684;--mutebg:#eef0f3;
+--radius:3px;
+}
+html,body{height:100%}
+body{font-family:"Microsoft YaHei","PingFang SC","Hiragino Sans GB","Source Han Sans SC","Noto Sans CJK SC",-apple-system,"Segoe UI",Arial,sans-serif;
+background:var(--bg);color:var(--ink);font-size:13px;line-height:1.55;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
+a{color:var(--pri);text-decoration:none}
+.hide{display:none !important}
+
+/* ---------- LOGIN ---------- */
+#login{position:fixed;inset:0;background:linear-gradient(120deg,#16202c 0%,#1e2a3a 45%,#25405f 100%);display:flex;align-items:center;justify-content:center;z-index:900}
+#login:before{content:"";position:absolute;inset:0;opacity:.13;
+background-image:linear-gradient(rgba(255,255,255,.35) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.35) 1px,transparent 1px);
+background-size:44px 44px}
+.lgwrap{position:relative;display:flex;width:940px;max-width:94vw;box-shadow:0 24px 70px rgba(0,0,0,.45);border-radius:5px;overflow:hidden}
+.lgleft{flex:1.15;background:rgba(255,255,255,.05);backdrop-filter:blur(2px);padding:52px 44px;color:#fff;border-right:1px solid rgba(255,255,255,.12)}
+.lgmark{width:46px;height:46px;border:2px solid #6fa8e0;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:700;color:#6fa8e0;letter-spacing:-1px;margin-bottom:26px}
+.lgleft h1{font-size:27px;font-weight:600;letter-spacing:3px}
+.lgleft h2{font-size:14px;font-weight:400;color:#9fb6d0;margin-top:9px;letter-spacing:1px}
+.lgleft .en{font-size:11px;color:#6d8299;margin-top:5px;letter-spacing:1.5px;text-transform:uppercase}
+.lgfeat{margin-top:34px;border-top:1px solid rgba(255,255,255,.12);padding-top:22px}
+.lgfeat div{font-size:12px;color:#9fb6d0;padding:5px 0 5px 15px;position:relative}
+.lgfeat div:before{content:"";position:absolute;left:0;top:12px;width:5px;height:5px;background:#4a80b8;border-radius:1px}
+.lgright{flex:1;background:#fff;padding:52px 40px}
+.lgright h3{font-size:17px;font-weight:600;margin-bottom:4px}
+.lgright .sub{color:var(--ink3);font-size:12px;margin-bottom:26px}
+.fld{margin-bottom:15px}
+.fld label{display:block;font-size:12px;color:var(--ink2);margin-bottom:5px}
+.fld input{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:var(--radius);background:#fbfcfd;outline:none}
+.fld input:focus{border-color:var(--pri);background:#fff;box-shadow:0 0 0 3px var(--prisoft)}
+.btn{padding:8px 15px;border:1px solid var(--line);background:#fff;border-radius:var(--radius);cursor:pointer;color:var(--ink2);white-space:nowrap}
+.btn:hover{border-color:#c3ccd8;background:#f7f9fb}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+.btn.pri:hover{background:var(--pri2);border-color:var(--pri2)}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.ok:hover{filter:brightness(.93)}
+.btn.dgr{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn.dgr:hover{filter:brightness(.93)}
+.btn.wide{width:100%;justify-content:center;padding:10px;font-size:14px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.sm{padding:4px 9px;font-size:12px}
+.demo{margin-top:22px;border-top:1px dashed var(--line);padding-top:16px}
+.demo .t{font-size:11px;color:var(--ink3);margin-bottom:9px;letter-spacing:.5px}
+.duser{display:flex;justify-content:space-between;align-items:center;padding:6px 9px;border:1px solid var(--line2);border-radius:var(--radius);margin-bottom:5px;cursor:pointer;font-size:12px}
+.duser:hover{border-color:var(--pri);background:var(--prisoft)}
+.duser b{font-weight:600}
+.duser span{color:var(--ink3);font-family:Consolas,Monaco,monospace;font-size:11px}
+.lgerr{color:var(--bad);font-size:12px;min-height:18px;margin-bottom:6px}
+
+/* ---------- SHELL ---------- */
+#app{display:flex;height:100vh;overflow:hidden}
+#nav{width:218px;flex:0 0 218px;background:var(--nav);display:flex;flex-direction:column;overflow:hidden}
+.nvhead{padding:15px 16px;border-bottom:1px solid rgba(255,255,255,.08);display:flex;gap:10px;align-items:center}
+.nvmark{width:31px;height:31px;flex:0 0 31px;border:1.5px solid #5f9ad6;border-radius:3px;display:flex;align-items:center;justify-content:center;color:#5f9ad6;font-weight:700;font-size:13px}
+.nvhead .tt{color:#fff;font-size:14px;font-weight:600;letter-spacing:1px;line-height:1.2}
+.nvhead .ss{color:#7d8fa3;font-size:10px;margin-top:2px}
+.nvscroll{flex:1;overflow-y:auto;padding:8px 0 26px}
+.nvscroll::-webkit-scrollbar{width:6px}.nvscroll::-webkit-scrollbar-thumb{background:#39485c;border-radius:3px}
+.nvgrp{color:#63758b;font-size:10.5px;padding:12px 16px 5px;letter-spacing:1.5px}
+.nvi{display:flex;align-items:center;gap:9px;padding:7px 16px;color:var(--navtext);cursor:pointer;font-size:12.5px;border-left:3px solid transparent}
+.nvi:hover{background:var(--navhl);color:#fff}
+.nvi.on{background:var(--navhl);color:#fff;border-left-color:#5f9ad6;font-weight:600}
+.nvi .ic{width:14px;text-align:center;opacity:.85;font-size:11px}
+.nvi .bdg{margin-left:auto;background:#c0392b;color:#fff;font-size:10px;padding:0 5px;border-radius:8px;min-width:16px;text-align:center;line-height:15px}
+.nvi .bdg.b{background:#2b6cb0}
+#main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+#top{height:50px;flex:0 0 50px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 16px;gap:14px}
+.crumb{font-size:12px;color:var(--ink3)}
+.crumb b{color:var(--ink);font-size:14px;font-weight:600;margin-right:8px}
+.gsearch{margin-left:auto;position:relative}
+.gsearch input{width:250px;padding:6px 10px 6px 28px;border:1px solid var(--line);border-radius:var(--radius);background:#f7f9fb;outline:none;font-size:12px}
+.gsearch input:focus{width:320px;border-color:var(--pri);background:#fff}
+.gsearch .mg{position:absolute;left:9px;top:6px;color:var(--ink3);font-size:12px}
+.gres{position:absolute;top:32px;right:0;width:400px;background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 10px 30px rgba(0,0,0,.14);z-index:60;max-height:380px;overflow:auto}
+.gres .it{padding:8px 12px;border-bottom:1px solid var(--line2);cursor:pointer;font-size:12px}
+.gres .it:hover{background:var(--prisoft)}
+.gres .it .k{color:var(--ink3);font-size:11px}
+.tbtn{position:relative;width:32px;height:32px;border:1px solid var(--line);background:#fff;border-radius:var(--radius);cursor:pointer;color:var(--ink2)}
+.tbtn:hover{background:#f4f7fa}
+.tbtn .dot{position:absolute;top:-4px;right:-4px;background:#c0392b;color:#fff;font-size:9px;border-radius:8px;padding:0 4px;line-height:14px}
+.uchip{display:flex;align-items:center;gap:8px;padding:4px 8px;border:1px solid var(--line);border-radius:var(--radius);cursor:pointer;background:#fff}
+.uchip:hover{background:#f4f7fa}
+.uav{width:24px;height:24px;border-radius:50%;background:var(--pri);color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600}
+.uchip .nm{font-size:12px;line-height:1.15}
+.uchip .rl{font-size:10px;color:var(--ink3)}
+#page{flex:1;overflow-y:auto;padding:16px 18px 40px}
+
+/* ---------- COMPONENTS ---------- */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);margin-bottom:14px}
+.card>h4{padding:10px 14px;border-bottom:1px solid var(--line2);font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px}
+.card>h4 .rt{margin-left:auto;display:flex;gap:6px;align-items:center;font-weight:400}
+.card .bd{padding:14px}
+.card .bd.np{padding:0}
+.grid{display:grid;gap:12px}
+.g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}
+.g4{grid-template-columns:repeat(4,1fr)}.g5{grid-template-columns:repeat(5,1fr)}.g6{grid-template-columns:repeat(6,1fr)}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;position:relative;overflow:hidden}
+.kpi:before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--pri)}
+.kpi.w:before{background:var(--warn)}.kpi.d:before{background:var(--bad)}.kpi.g:before{background:var(--ok)}.kpi.m:before{background:var(--mute)}
+.kpi .lb{font-size:11.5px;color:var(--ink3)}
+.kpi .vl{font-size:25px;font-weight:600;letter-spacing:-.5px;margin-top:2px;font-variant-numeric:tabular-nums}
+.kpi .vl small{font-size:12px;font-weight:400;color:var(--ink3);margin-left:2px}
+.kpi .sub{font-size:11px;color:var(--ink3);margin-top:2px}
+table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
+table.tb th{background:#f6f8fa;text-align:left;padding:8px 10px;font-weight:600;color:var(--ink2);border-bottom:1px solid var(--line);white-space:nowrap;position:sticky;top:0;z-index:2;font-size:12px}
+table.tb td{padding:7px 10px;border-bottom:1px solid var(--line2);vertical-align:middle}
+table.tb tbody tr:hover{background:#f8fafc}
+table.tb tr.clk{cursor:pointer}
+table.tb .num{text-align:right;font-variant-numeric:tabular-nums;font-family:Consolas,Monaco,monospace}
+table.tb.zebra tbody tr:nth-child(even){background:#fbfcfd}
+table.tb.zebra tbody tr:nth-child(even):hover{background:#f4f8fb}
+.tbwrap{max-height:calc(100vh - 250px);overflow:auto}
+.tag{display:inline-block;padding:1px 7px;border-radius:2px;font-size:11px;line-height:17px;border:1px solid transparent;white-space:nowrap}
+.t-ok{background:var(--okbg);color:var(--ok);border-color:#c3e2ce}
+.t-warn{background:var(--warnbg);color:var(--warn);border-color:#f0dcb4}
+.t-bad{background:var(--badbg);color:var(--bad);border-color:#f0c9c6}
+.t-info{background:var(--infobg);color:var(--info);border-color:#c6dcf1}
+.t-mute{background:var(--mutebg);color:var(--mute);border-color:#dfe3e9}
+.t-gr{background:#f0ecfa;color:#5b3ca8;border-color:#d9d0f0}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line2);background:#fcfdfe}
+.toolbar input,.toolbar select{padding:5px 8px;border:1px solid var(--line);border-radius:var(--radius);background:#fff;outline:none;font-size:12px}
+.toolbar input:focus,.toolbar select:focus{border-color:var(--pri)}
+.toolbar label{font-size:12px;color:var(--ink3)}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);padding:0 14px;background:#fff}
+.tabs .tab{padding:9px 14px;cursor:pointer;font-size:12.5px;color:var(--ink2);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs .tab:hover{color:var(--pri)}
+.tabs .tab.on{color:var(--pri);border-bottom-color:var(--pri);font-weight:600}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:12.5px}
+.kv .k{color:var(--ink3)}
+.kv .v{font-weight:500}
+.infobar{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:10px 16px;padding:12px 14px;background:#fafbfd;border-bottom:1px solid var(--line2)}
+.infobar .it .k{font-size:11px;color:var(--ink3)}
+.infobar .it .v{font-size:13px;font-weight:600;margin-top:1px}
+.empty{padding:40px;text-align:center;color:var(--ink3);font-size:12.5px}
+.pg{display:flex;gap:5px;align-items:center;justify-content:flex-end;padding:9px 14px;font-size:12px;color:var(--ink3)}
+.pg button{padding:2px 8px;border:1px solid var(--line);background:#fff;border-radius:2px;cursor:pointer}
+.pg button.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.hint{background:#f6f9fc;border-left:3px solid var(--pri);padding:8px 12px;font-size:12px;color:var(--ink2);margin-bottom:12px;border-radius:0 2px 2px 0}
+.hint.w{background:var(--warnbg);border-left-color:var(--warn)}
+.hint.d{background:var(--badbg);border-left-color:var(--bad)}
+.hint.g{background:var(--okbg);border-left-color:var(--ok)}
+input.res{width:96px;padding:4px 7px;border:1px solid #c8d0da;border-radius:2px;text-align:right;font-family:Consolas,monospace;outline:none;background:#fffef8}
+input.res:focus{border-color:var(--pri);box-shadow:0 0 0 2px var(--prisoft);background:#fff}
+input.res.ok{border-color:#9fc9ae;background:#f4faf6}
+input.res.warn{border-color:#e2b768;background:#fefaf1}
+input.res.bad{border-color:#dd9a95;background:#fdf3f2}
+input.res:disabled{background:#f2f4f7;color:var(--ink3);cursor:not-allowed}
+select.res{padding:4px 6px;border:1px solid #c8d0da;border-radius:2px;outline:none;background:#fffef8}
+.chk{display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none;font-size:12.5px}
+.chk input{width:14px;height:14px;accent-color:var(--pri);cursor:pointer}
+/* modal */
+.mask{position:fixed;inset:0;background:rgba(20,28,38,.5);display:flex;align-items:center;justify-content:center;z-index:800;padding:20px}
+.modal{background:#fff;border-radius:4px;box-shadow:0 24px 60px rgba(0,0,0,.35);width:520px;max-width:100%;max-height:92vh;display:flex;flex-direction:column}
+.modal.lg{width:900px}.modal.xl{width:1120px}
+.modal h5{padding:13px 16px;border-bottom:1px solid var(--line);font-size:14px;font-weight:600;display:flex;align-items:center}
+.modal h5 .x{margin-left:auto;cursor:pointer;color:var(--ink3);font-size:17px;line-height:1}
+.modal .mb{padding:16px;overflow:auto;flex:1}
+.modal .mf{padding:11px 16px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;background:#fafbfd}
+.pinbox{display:flex;gap:8px;align-items:center;margin-top:10px}
+.pinbox input{width:150px;padding:8px 10px;border:1px solid var(--line);border-radius:2px;letter-spacing:5px;text-align:center;outline:none}
+.sigbox{border:1px solid var(--line);border-left:3px solid var(--pri);background:#f7f9fc;padding:11px 13px;font-size:12px;border-radius:0 2px 2px 0}
+.sigbox .t{font-weight:600;margin-bottom:5px}
+.toast{position:fixed;top:60px;right:20px;z-index:950;display:flex;flex-direction:column;gap:8px}
+.toast .ts{background:#243244;color:#fff;padding:9px 15px;border-radius:3px;font-size:12.5px;box-shadow:0 8px 24px rgba(0,0,0,.28);border-left:3px solid var(--pri);animation:sl .22s ease}
+.toast .ts.ok{border-left-color:#49b06d}.toast .ts.bad{border-left-color:#e05a50}.toast .ts.warn{border-left-color:#dfa03a}
+@keyframes sl{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}
+.notif{position:absolute;top:44px;right:0;width:340px;background:#fff;border:1px solid var(--line);border-radius:3px;box-shadow:0 12px 34px rgba(0,0,0,.16);z-index:70;max-height:420px;overflow:auto}
+.notif .nh{padding:9px 13px;border-bottom:1px solid var(--line2);font-weight:600;font-size:12.5px;display:flex}
+.notif .ni{padding:9px 13px;border-bottom:1px solid var(--line2);cursor:pointer;display:flex;gap:9px}
+.notif .ni:hover{background:#f6f9fc}
+.notif .ni .dt{width:6px;height:6px;border-radius:50%;margin-top:6px;flex:0 0 6px}
+.notif .ni .tx{flex:1;font-size:12px}
+.notif .ni .tm{font-size:10.5px;color:var(--ink3);margin-top:2px}
+.prog{height:5px;background:var(--line2);border-radius:3px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--pri)}
+.mono{font-family:Consolas,Monaco,monospace;font-variant-numeric:tabular-nums}
+.gradebar{display:flex;border:1px solid var(--line);border-radius:2px;overflow:hidden}
+.gradebar div{flex:1;text-align:center;padding:6px 2px;font-size:11px;border-right:1px solid var(--line2);background:#fafbfc;color:var(--ink3)}
+.gradebar div:last-child{border-right:0}
+.gradebar div.pass{background:var(--okbg);color:var(--ok);font-weight:600}
+.gradebar div.cur{background:var(--pri);color:#fff;font-weight:700}
+.gradebar div.fail{background:#fbfbfc;color:#b9c0c9}
+svg.chart{display:block;width:100%}
+svg.chart text{font-size:10.5px;fill:var(--ink3);font-family:inherit}
+svg.chart .gl{stroke:#eceff3;stroke-width:1}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--ink2);padding:4px 0 8px}
+.legend i{display:inline-block;width:14px;height:2px;vertical-align:middle;margin-right:5px}
+.dl{border-collapse:collapse;width:100%;font-size:12px}
+.dl td{padding:5px 8px;border-bottom:1px solid var(--line2)}
+.dl td:first-child{color:var(--ink3);width:110px}
+.stepper{display:flex;gap:0;margin:4px 0 14px}
+.stepper .sp{flex:1;text-align:center;font-size:11.5px;color:var(--ink3);position:relative;padding-top:20px}
+.stepper .sp:before{content:"";position:absolute;top:6px;left:50%;width:100%;height:2px;background:var(--line)}
+.stepper .sp:last-child:before{display:none}
+.stepper .sp i{position:absolute;top:0;left:50%;transform:translateX(-50%);width:13px;height:13px;border-radius:50%;background:#fff;border:2px solid var(--line);z-index:2}
+.stepper .sp.done i{background:var(--ok);border-color:var(--ok)}
+.stepper .sp.done:before{background:var(--ok)}
+.stepper .sp.on i{background:var(--pri);border-color:var(--pri);box-shadow:0 0 0 3px var(--prisoft)}
+.stepper .sp.on{color:var(--pri);font-weight:600}
+.coa{background:#fff;padding:34px 40px;border:1px solid var(--line);font-size:12px}
+.coa h2{text-align:center;font-size:19px;letter-spacing:3px;margin-bottom:2px}
+.coa .cen{text-align:center}
+.coa table{width:100%;border-collapse:collapse;margin-top:12px}
+.coa table th,.coa table td{border:1px solid #333;padding:5px 7px;font-size:11.5px}
+.coa table th{background:#f2f4f7;font-weight:600}
+.qr{image-rendering:pixelated;border:1px solid var(--line)}
+.searchbig{max-width:640px;margin:40px auto 0;text-align:center}
+.searchbig h2{font-size:22px;font-weight:600;letter-spacing:1px}
+.searchbig p{color:var(--ink3);margin:6px 0 24px;font-size:13px}
+.searchbig .row{display:flex;gap:8px}
+.searchbig input{flex:1;padding:13px 15px;border:1px solid var(--line);border-radius:3px;font-size:15px;outline:none;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+.searchbig input:focus{border-color:var(--pri);box-shadow:0 0 0 3px var(--prisoft)}
+.searchbig .btn{padding:13px 30px;font-size:15px}
+.recent{margin-top:26px;text-align:left}
+.recent .t{font-size:12px;color:var(--ink3);margin-bottom:8px}
+.chipl{display:flex;gap:6px;flex-wrap:wrap}
+.chipl span{padding:4px 10px;border:1px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;font-size:12px;font-family:Consolas,monospace}
+.chipl span:hover{border-color:var(--pri);color:var(--pri);background:var(--prisoft)}
+.diffbox{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;background:#fafbfd;border:1px solid var(--line);padding:10px;border-radius:2px}
+.diffbox .b{padding:8px;border-radius:2px;text-align:center}
+.diffbox .old{background:var(--badbg);border:1px solid #f0c9c6}
+.diffbox .new{background:var(--okbg);border:1px solid #c3e2ce}
+.diffbox .lb{font-size:11px;color:var(--ink3)}
+.diffbox .vv{font-size:17px;font-weight:600;font-family:Consolas,monospace}
+@media(max-width:1400px){.g6{grid-template-columns:repeat(3,1fr)}.g5{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:1100px){.g4{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(2,1fr)}#nav{width:180px;flex-basis:180px}}
+@media(max-width:820px){
+#nav{position:fixed;left:-240px;top:0;bottom:0;z-index:500;width:220px;flex-basis:220px;transition:left .2s;box-shadow:4px 0 20px rgba(0,0,0,.3)}
+#nav.open{left:0}
+.navtoggle{display:flex !important}
+.g4,.g3,.g2,.g5,.g6{grid-template-columns:1fr}
+.gsearch input{width:120px}.gsearch input:focus{width:170px}
+.lgwrap{flex-direction:column}.lgleft{padding:26px}
+#page{padding:12px}
+.uchip .nm,.uchip .rl{display:none}
+}
+.navtoggle{display:none;width:32px;height:32px;border:1px solid var(--line);background:#fff;border-radius:2px;cursor:pointer;align-items:center;justify-content:center}
+@media print{#nav,#top,.noprint{display:none !important}#page{overflow:visible;padding:0}body{background:#fff}}
+</style>
+</head>
+<body>
+
+<div id="login"></div>
+
+<div id="app" class="hide">
+  <div id="nav"></div>
+  <div id="main">
+    <div id="top">
+      <button class="navtoggle" onclick="NAVOPEN=!NAVOPEN;document.getElementById('nav').classList.toggle('open',NAVOPEN)">☰</button>
+      <div class="crumb" id="crumb"><b>首页</b></div>
+      <div class="gsearch">
+        <span class="mg">⌕</span>
+        <input placeholder="全局搜索：批号 / 样品号 / COA / OOS / 用户 / 客户" oninput="gsearch(this.value)">
+        <div class="gres hide" id="gres"></div>
+      </div>
+      <div style="position:relative">
+        <button class="tbtn" id="notifBtn" onclick="toggleNotif()">🔔<span class="dot" id="ndot">0</span></button>
+        <div id="notifHost" class="hide" style="position:absolute;right:0;top:0"></div>
+      </div>
+      <div class="uchip" onclick="userMenu()">
+        <div class="uav" id="uav">—</div>
+        <div><div class="nm" id="uname">—</div><div class="rl" id="urole">—</div></div>
+      </div>
+    </div>
+    <div id="page"></div>
+  </div>
+</div>
+
+<div id="modalHost" class="hide"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   煜林质量管理平台 — 主数据与演示数据
+   规格来源：双氰胺分析报告单 QES/JL-8.5.2-01/A
+   ============================================================ */
+const APPNAME='煜林质量管理平台', APPSUB='双氰胺 QC&QA 质量数据管理系统', APPEN='DCDA QC&QA MANAGEMENT SYSTEM';
+const FORMNO='QES/JL-8.5.2-01/A';
+const COMPANY='宁夏煜林化工有限公司';
+
+/* ---------- 产品等级（由高到低）---------- */
+const GRADES=['电子级','医药级','优+级','优级品','一级品','合格品'];
+
+/* ---------- 检验项目主数据（13项：基本1-9 / 选择10-13）----------
+   dir: ge=下限型  le=上限型  range=区间型  text=定性
+   dur: 标准检测时间(h)   dg: 判定修约位数   dgShow: 显示位数        */
+const PARAMS=[
+ {no:1, code:'APPR',name:'外观',    en:'Appearance',       unit:'',    dir:'text', method:'目视法',                    instr:'—',        dur:0.1,  dg:0, dgShow:0, base:true,  coa:true,  trend:false, must:true},
+ {no:2, code:'DCDA',name:'双氰胺含量',en:'DCDA Content',    unit:'%',   dir:'ge',   method:'高氯酸非水滴定法',            instr:'DT-01',    dur:2.0,  dg:2, dgShow:2, base:true,  coa:true,  trend:true,  must:true},
+ {no:3, code:'LOD', name:'加热减量', en:'Loss on Drying',   unit:'%',   dir:'le',   method:'105℃恒重烘干失重法',         instr:'DRY-02',   dur:4.0,  dg:2, dgShow:3, base:true,  coa:true,  trend:true,  must:true},
+ {no:4, code:'ASH', name:'灰分含量', en:'Ash Content',      unit:'%',   dir:'le',   method:'800℃高温灼烧法',            instr:'MUF-01',   dur:3.0,  dg:2, dgShow:3, base:true,  coa:true,  trend:true,  must:true},
+ {no:5, code:'CA',  name:'钙含量',   en:'Calcium',          unit:'ppm', dir:'le',   method:'EDTA络合滴定法 / ICP-OES',   instr:'ICP-01',   dur:0.5,  dg:0, dgShow:0, base:true,  coa:true,  trend:true,  must:true},
+ {no:6, code:'MEL', name:'三聚氰胺', en:'Melamine',         unit:'ppm', dir:'le',   method:'高效液相色谱法(HPLC)',        instr:'HPLC-01',  dur:0.5,  dg:0, dgShow:0, base:true,  coa:true,  trend:true,  must:false},
+ {no:7, code:'WHT', name:'白度',     en:'Whiteness',        unit:'',    dir:'ge',   method:'白度仪法',                   instr:'WB-01',    dur:0.05, dg:1, dgShow:1, base:true,  coa:true,  trend:true,  must:true},
+ {no:8, code:'MP',  name:'熔点',     en:'Melting Point',    unit:'℃',  dir:'range',method:'毛细管熔点仪法',              instr:'MP-01',    dur:0.2,  dg:1, dgShow:1, base:true,  coa:true,  trend:true,  must:true},
+ {no:9, code:'NTU', name:'浊度',     en:'Turbidity',        unit:'NTU', dir:'le',   method:'浊度仪法(10%水溶液)',         instr:'TB-01',    dur:0.2,  dg:1, dgShow:1, base:true,  coa:true,  trend:true,  must:true},
+ {no:10,code:'UREA',name:'尿素',     en:'Urea',             unit:'ppm', dir:'le',   method:'对二甲氨基苯甲醛分光光度法',   instr:'UV-01',    dur:0.5,  dg:0, dgShow:0, base:false, coa:true,  trend:true,  must:false},
+ {no:11,code:'THIO',name:'硫脲',     en:'Thiourea',         unit:'ppm', dir:'le',   method:'碘量法',                     instr:'—',        dur:0.5,  dg:0, dgShow:0, base:false, coa:true,  trend:true,  must:false},
+ {no:12,code:'GUAN',name:'盐酸胍',   en:'Guanidine HCl',    unit:'ppm', dir:'le',   method:'高效液相色谱法(HPLC)',        instr:'HPLC-01',  dur:0.5,  dg:0, dgShow:0, base:false, coa:true,  trend:true,  must:false},
+ {no:13,code:'BLK', name:'抽滤试验黑渣数量',en:'Black Residue',unit:'个',dir:'le',  method:'抽滤目视计数法',              instr:'—',        dur:0.5,  dg:0, dgShow:0, base:false, coa:true,  trend:true,  must:false}
+];
+const P=c=>PARAMS.find(x=>x.code===c);
+
+/* ---------- 规格矩阵 DCDA-SPEC-001 V1.0 ----------
+   null = "/" = 该等级不检测/不作要求                                */
+const SPECV={id:'DCDA-SPEC-001',ver:'V1.0',from:'2026-01-01',to:'2027-12-31',by:'王秀英',at:'2025-12-20',status:'现行有效'};
+const SPEC={
+ APPR:{电子级:'白色结晶',医药级:'白色结晶',  '优+级':'白色结晶',优级品:'白色结晶',一级品:'白色结晶',合格品:'白色结晶'},
+ DCDA:{电子级:99.80, 医药级:99.70, '优+级':99.50, 优级品:99.50, 一级品:99.50, 合格品:99.50},
+ LOD :{电子级:0.15,  医药级:0.20,  '优+级':0.30,  优级品:0.30,  一级品:0.32,  合格品:0.35},
+ ASH :{电子级:0.02,  医药级:0.02,  '优+级':0.02,  优级品:0.05,  一级品:0.07,  合格品:0.07},
+ CA  :{电子级:25,    医药级:50,    '优+级':150,   优级品:200,   一级品:220,   合格品:250},
+ MEL :{电子级:null,  医药级:100,   '优+级':300,   优级品:600,   一级品:1000,  合格品:null},
+ WHT :{电子级:80,    医药级:80,    '优+级':80,    优级品:80,    一级品:78,    合格品:78},
+ MP  :{电子级:[209,212],医药级:[209,212],'优+级':[209,212],优级品:[208,212],一级品:[208,212],合格品:[208,212]},
+ NTU :{电子级:5,     医药级:15,    '优+级':100,   优级品:100,   一级品:170,   合格品:170},
+ UREA:{电子级:null,  医药级:null,  '优+级':null,  优级品:null,  一级品:null,  合格品:null},
+ THIO:{电子级:null,  医药级:null,  '优+级':null,  优级品:null,  一级品:null,  合格品:null},
+ GUAN:{电子级:null,  医药级:null,  '优+级':null,  优级品:null,  一级品:null,  合格品:null},
+ BLK :{电子级:2,     医药级:5,     '优+级':null,  优级品:null,  一级品:null,  合格品:null}
+};
+/* 内部预警值（系统默认：上限型=限值×0.80；下限型=限值+余量；可在规格管理中逐项修改） */
+const WARNDELTA={DCDA:0.05,WHT:1.5};
+function warnOf(code,grade){
+ const s=SPEC[code]&&SPEC[code][grade]; if(s===null||s===undefined)return null;
+ const p=P(code);
+ if(p.dir==='le') return +(s*0.8).toFixed(p.dg);
+ if(p.dir==='ge') return +(s+(WARNDELTA[code]||0)).toFixed(p.dg);
+ if(p.dir==='range')return [s[0]+0.5,s[1]-0.5];
+ return null;
+}
+
+/* ---------- 客户与客户专用规格 ---------- */
+const CUSTOMERS=[
+ {id:'C001',name:'华东制药股份有限公司',short:'华东制药',grade:'医药级',specver:'CS-C001 V2.1',
+  limits:{DCDA:99.70,CA:200,MEL:500,LOD:0.20,ASH:0.02,NTU:20}},
+ {id:'C002',name:'苏州电子材料有限公司',short:'苏州电材',grade:'电子级',specver:'CS-C002 V1.4',
+  limits:{DCDA:99.80,CA:25,NTU:5,BLK:2,ASH:0.02}},
+ {id:'C003',name:'山东农化集团',short:'山东农化',grade:'优级品',specver:'CS-C003 V3.0',
+  limits:{DCDA:99.50,CA:220,MEL:800,LOD:0.32}},
+ {id:'C004',name:'德国 ChemAlz GmbH',short:'ChemAlz',grade:'医药级',specver:'CS-C004 V1.2',
+  limits:{DCDA:99.70,CA:150,MEL:300,UREA:300,THIO:100}}
+];
+
+/* ---------- 用户 ---------- */
+const USERS=[
+ {id:'U01',login:'analyst',  name:'张 敏',  emp:'HK-2019-047',dept:'质量部/化验室',post:'化验员',   role:'化验员',      phone:'138****2041',email:'zhangmin@yulin.com',   status:'正常',created:'2024-03-11',last:'2026-08-17 07:52'},
+ {id:'U02',login:'analyst2', name:'王 磊',  emp:'HK-2021-102',dept:'质量部/化验室',post:'化验员',   role:'化验员',      phone:'139****7788',email:'wanglei@yulin.com',    status:'正常',created:'2024-06-02',last:'2026-08-16 23:41'},
+ {id:'U03',login:'supervisor',name:'李建国', emp:'HK-2012-008',dept:'质量部/化验室',post:'化验室主任',role:'化验室主任',  phone:'137****3355',email:'lijianguo@yulin.com',  status:'正常',created:'2023-11-05',last:'2026-08-17 08:10'},
+ {id:'U04',login:'qamanager',name:'王秀英', emp:'HK-2010-002',dept:'质量部',       post:'QC&QA经理',role:'QC&QA经理',   phone:'136****9012',email:'wangxiuying@yulin.com',status:'正常',created:'2023-11-05',last:'2026-08-17 08:25'},
+ {id:'U05',login:'sales',    name:'陈 涛',  emp:'HK-2020-311',dept:'销售部',       post:'销售主管', role:'销售人员',    phone:'135****4466',email:'chentao@yulin.com',    status:'正常',created:'2024-01-20',last:'2026-08-16 17:03'},
+ {id:'U06',login:'admin',    name:'系统管理员',emp:'HK-SYS-001',dept:'信息部',      post:'系统管理员',role:'系统管理员', phone:'—',          email:'admin@yulin.com',      status:'正常',created:'2023-10-01',last:'2026-08-15 09:00'}
+];
+const PWD='123456', PIN='123456';
+
+/* ---------- 权限矩阵 ---------- */
+const PERM={
+ '化验员'      :['entry','submit','myTasks','viewSpec','viewOwnHist','query','coaDl'],
+ '化验室主任'  :['entry','submit','myTasks','allTasks','assign','review','reject','retest','oos','viewSpec','viewHist','trend','spc','query','coaDl','correct','sample'],
+ 'QC&QA经理'   :['entry','submit','myTasks','allTasks','assign','review','reject','retest','oos','release','specEdit','viewSpec','viewHist','trend','spc','query','coaDl','correct','users','audit','coaTpl','sample','oosFinal'],
+ '销售人员'    :['query','coaDl','custMatch'],
+ '系统管理员'  :['users','audit','viewSpec','query','coaDl']
+};
+const can=(u,p)=>!!(u&&PERM[u.role]&&PERM[u.role].includes(p));
+
+/* ---------- 状态 ---------- */
+const ST={
+ '待取样':'t-mute','已取样':'t-mute','待分配':'t-mute','检验中':'t-info','检验完成':'t-info',
+ '待审核':'t-info','已审核':'t-info','待放行':'t-warn','已放行':'t-ok',
+ 'OOS':'t-bad','复检中':'t-warn','不合格':'t-bad','已关闭':'t-mute','草稿':'t-mute','已退回':'t-bad'
+};
+const stTag=s=>`<span class="tag ${ST[s]||'t-mute'}">${s}</span>`;
+
+/* ============================================================
+   演示数据生成（构造真实趋势，非纯随机）
+   ============================================================ */
+let seed=20260817;
+function rnd(){seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff;}
+const rg=(a,b)=>a+rnd()*(b-a);
+const pad=(n,w)=>String(n).padStart(w,'0');
+
+const SHIFTS=['早','中','夜'], WORKSHOPS=['一车间','二车间'], LINES=['1#线','2#线'];
+const OPERATORS=['甲班','乙班','丙班'];
+
+let BATCHES=[], RESULTS=[], AUDIT=[], OOSL=[], COAS=[], NOTIFS=[], RETAINS=[];
+let SEQ={oos:0,coa:0,audit:0,res:0};
+
+function mkDate(d){return d;}
+function dayStr(dayOffset){
+ const base=new Date(2026,6,10); // 2026-07-10
+ const d=new Date(base.getTime()+dayOffset*86400000);
+ return `${d.getFullYear()}-${pad(d.getMonth()+1,2)}-${pad(d.getDate(),2)}`;
+}
+function addAudit(o){
+ SEQ.audit++;
+ AUDIT.push(Object.assign({id:'LOG'+pad(SEQ.audit,6),ip:'192.168.10.'+(20+Math.floor(rnd()*40)),dev:o.dev||'实验室终端 PC-QC-0'+(1+Math.floor(rnd()*6))},o));
+}
+
+/* 每批检验方案（勾选项） */
+function makePlan(targetGrade,idx){
+ const plan={};
+ PARAMS.forEach(p=>plan[p.code]=p.base);            // 基本项 1-9 默认勾选
+ if(targetGrade==='电子级'||targetGrade==='医药级') plan.BLK=true;   // 黑渣：电子级/医药级需检
+ if(idx%7===0){plan.UREA=true;}                     // 部分客户加检
+ if(idx%11===0){plan.THIO=true;plan.GUAN=true;}
+ if(targetGrade==='电子级') plan.MEL=false;          // 电子级规格中三聚氰胺为"/"，不检测
+ return plan;
+}
+
+/* 各批次目标等级（销售订单/生产计划设定） */
+const TARGETS=[
+ '电子级','电子级','电子级','电子级','电子级',                 // 1-5
+ '医药级','医药级','医药级','医药级','医药级',                 // 6-10
+ '医药级','医药级','医药级','医药级',                          // 11-14
+ '优+级','优+级','优+级','优+级','优+级',                      // 15-19
+ '优+级','优+级','优+级','优+级',                              // 20-23
+ '优+级',    // 24 → 白度偏低，实际落一级品（降级演示）
+ '一级品',   // 25 → 加热减量偏高，实际落合格品（降级演示）
+ '优+级',    // 26
+ '医药级',   // 27 → 三聚氰胺 520，实际落优级品（降级演示）
+ '优+级',    // 28
+ '优+级',    // 29 → 双氰胺 99.42，真 OOS
+ '医药级'    // 30 → 待检（无结果，供演示录入）
+];
+function genBatches(){
+ const N=30;
+ for(let i=1;i<=N;i++){
+  const code='NX-2026-S1-P'+pad(i,3);
+  const day=Math.floor((i-1)*1.3);
+  const prodDate=dayStr(day);
+  const shift=SHIFTS[(i-1)%3];
+  const target=TARGETS[i-1];
+  const b={
+   code, product:'双氰胺', productEn:'Dicyandiamide',
+   targetGrade:target, workshop:WORKSHOPS[(i-1)%2], line:LINES[(i-1)%2], shift,
+   team:OPERATORS[(i-1)%3], qty:+(rg(18,26).toFixed(1)),
+   prodDate, sampleNo:'DCDA-'+prodDate.slice(2).replace(/-/g,'')+'-'+pad(((i-1)%3)+1,3),
+   sampleDate:prodDate, sampleTime:shift==='早'?'09:20':shift==='中'?'16:40':'23:30',
+   samplePoint:'包装线出料口', sampler:i%2?'张 敏':'王 磊',
+   sampleQty:'500 g', retainQty:'300 g', retainPos:'留样室 A-'+pad(((i-1)%12)+1,2),
+   analyst:i%2?'张 敏':'王 磊',
+   specver:SPECV.id+' '+SPECV.ver,
+   plan:makePlan(target,i),
+   status:'已放行', subAt:'', revAt:'', relAt:'',
+   subBy:'', revBy:'', relBy:'', idx:i,
+   material:'MTR-2026-'+pad(100+i,3), inter:'INT-2026-'+pad(200+i,3),
+   subLots:2+((i-1)%3)
+  };
+  BATCHES.push(b);
+ }
+}
+
+/* 构造带趋势的检测数值（按目标等级构造，保证等级分布真实且趋势可读） */
+function genResults(){
+ BATCHES.forEach((b,k)=>{
+  const i=b.idx;
+  /* --- 钙含量：1-5 电子级极低；6-14 医药级低；15-20 中等；21-30 阶梯上升 60→185 --- */
+  let ca;
+  if(i<=5)        ca=rg(9,22);
+  else if(i<=14)  ca=rg(27,47);
+  else if(i<=20)  ca=rg(55,118);
+  else            ca=58+(i-21)*13.2+rg(-6,6);      // 最近 10 批持续上升 → 触发 SPC 判异
+  /* --- 三聚氰胺：医药级批次低；中段中等；最近 5 批轻微下降 235→180 --- */
+  let mel;
+  if(i<=5)        mel=rg(30,80);                    // 电子级不检测（plan 中已关闭）
+  else if(i<=14)  mel=rg(38,94);
+  else if(i<=25)  mel=rg(130,285);
+  else            mel=235-(i-26)*13+rg(-7,7);
+  /* --- 双氰胺含量：整体稳定 99.60–99.90 --- */
+  let dcda = i<=5 ? rg(99.82,99.93) : (i<=14 ? rg(99.71,99.89) : rg(99.58,99.86));
+  let lod  = i<=5 ? rg(0.030,0.125) : (i<=14 ? rg(0.040,0.185) : rg(0.060,0.275));
+  let ash  = i<=14 ? rg(0.004,0.018) : rg(0.005,0.019);
+  let wht  = rg(80.6,91.5), mp=rg(209.2,211.6);
+  let ntu  = i<=5 ? rg(1.2,4.3) : (i<=14 ? rg(4,13) : rg(18,88));
+  /* --- 夜班浊度偏高、白度略低（供班次对比分析发现规律） --- */
+  if(b.shift==='夜'){ ntu*=1.42; wht-=1.1; }
+  if(i<=5)  ntu=Math.min(ntu,4.4);
+  if(i>5&&i<=14) ntu=Math.min(ntu,13.5);
+  if(i>14)  ntu=Math.min(ntu,92);
+  const vals={
+   APPR:'白色结晶', DCDA:+dcda.toFixed(3), LOD:+lod.toFixed(3), ASH:+ash.toFixed(3),
+   CA:Math.round(ca), MEL:Math.round(mel), WHT:+wht.toFixed(1), MP:+mp.toFixed(1),
+   NTU:+ntu.toFixed(1), UREA:Math.round(rg(60,280)), THIO:Math.round(rg(10,90)),
+   GUAN:Math.round(rg(20,140)), BLK: i<=5?Math.round(rg(0,2)):Math.round(rg(0,5))
+  };
+  /* --- 演示批次：白度偏低 → 由优+级降为一级品 --- */
+  if(i===24){ vals.WHT=78.6; }
+  /* --- 演示批次：加热减量偏高 → 由一级品降为合格品 --- */
+  if(i===25){ vals.LOD=0.334; vals.WHT=79.2; }
+  /* --- 演示批次 A：降级（三聚氰胺 520 → 目标医药级落到优级品，非 OOS） --- */
+  if(i===27){ vals.MEL=520; vals.CA=138; vals.DCDA=99.71; vals.LOD=0.182; vals.ASH=0.014; vals.WHT=82.4; vals.NTU=46.0; }
+  /* --- 演示批次 B：真 OOS（双氰胺含量 99.42 < 合格品最低 99.50）+ 复检 --- */
+  if(i===29){ vals.DCDA=99.42; vals.CA=185; vals.MEL=181; vals.LOD=0.245; }
+  /* --- 批次 30：待检，不生成任何结果，供化验员演示录入 --- */
+  if(i===30){ b._vals=vals; return; }
+  b._vals=vals;
+
+  PARAMS.forEach(p=>{
+   if(!b.plan[p.code])return;
+   SEQ.res++;
+   RESULTS.push({
+    id:'R'+pad(SEQ.res,6), batch:b.code, code:p.code, raw:vals[p.code],
+    round:1, type:'首检', reportable:true,
+    analyst:b.analyst, date:b.prodDate, time:b.sampleTime,
+    instr:p.instr, method:p.method, note:'', dur:p.dur, oos:null
+   });
+  });
+ });
+}
+
+/* 分配各批次流程状态 */
+function assignStatus(){
+ const n=BATCHES.length;
+ BATCHES.forEach(b=>{
+  const i=b.idx;
+  if(i<=24){ b.status='已放行'; }
+  else if(i===25||i===26){ b.status='待放行'; }
+  else if(i===27){ b.status='待放行'; }        // 降级演示 → 待放行
+  else if(i===28){ b.status='待审核'; }
+  else if(i===29){ b.status='OOS'; }           // OOS演示
+  else { b.status='检验中'; }
+  const d=b.prodDate;
+  if(['已放行','待放行','待审核','OOS'].includes(b.status)){
+   b.subBy=b.analyst; b.subAt=d+' '+(b.shift==='早'?'11:42':b.shift==='中'?'19:05':'03:20');
+   addAudit({time:b.subAt,user:b.analyst,role:'化验员',act:'提交审核',target:b.code,old:'草稿',neu:'待审核',reason:'',sign:'PIN电子签名'});
+  }
+  if(['已放行','待放行'].includes(b.status)){
+   b.revBy='李建国'; b.revAt=d+' 13:26';
+   addAudit({time:b.revAt,user:'李建国',role:'化验室主任',act:'审核通过',target:b.code,old:'待审核',neu:'待放行',reason:'',sign:'PIN电子签名'});
+  }
+  if(b.status==='已放行'){
+   b.relBy='王秀英'; b.relAt=d+' 15:08';
+   addAudit({time:b.relAt,user:'王秀英',role:'QC&QA经理',act:'批准放行',target:b.code,old:'待放行',neu:'已放行',reason:'',sign:'PIN电子签名'});
+  }
+  if(b.status==='检验中'){ b.analystTaskStart=d+' 08:30'; }
+ });
+ /* 有一批被退回过（演示退回记录） */
+ addAudit({time:dayStr(20)+' 10:12',user:'李建国',role:'化验室主任',act:'退回修改',target:'NX-2026-S1-P016',old:'待审核',neu:'已退回',reason:'钙含量与平行样偏差过大，要求复测'});
+ addAudit({time:dayStr(20)+' 14:40',user:'张 敏',role:'化验员',act:'重新提交',target:'NX-2026-S1-P016',old:'已退回',neu:'待审核',reason:'已复测确认'});
+ /* 一次数据更正（演示原值保留） */
+ addAudit({time:dayStr(12)+' 09:14',user:'李建国',role:'化验室主任',act:'数据更正',target:'NX-2026-S1-P010 / 双氰胺含量',old:'99.72',neu:'99.82',reason:'录入错误：滴定读数抄录有误，经复核原始记录更正',sign:'PIN电子签名'});
+}
+
+/* OOS 演示 + 复检数据 */
+function genOOS(){
+ const b=BATCHES.find(x=>x.code==='NX-2026-S1-P029');
+ SEQ.oos++;
+ const o={
+  no:'OOS-DCDA-2026-'+pad(SEQ.oos,3), batch:b.code, sample:b.sampleNo, product:'双氰胺',
+  code:'DCDA', paramName:'双氰胺含量', spec:'≥99.50%（合格品，最低标准）', orig:99.42, unit:'%',
+  analyst:b.analyst, found:b.prodDate+' 11:20', status:'调查中', owner:'李建国',
+  cause:'', phase:'实验室调查', decision:'', decidedBy:'', decidedAt:'',
+  steps:[
+   {t:b.prodDate+' 11:20',by:b.analyst,act:'系统自动触发 OOS',note:'检测值 99.42% 低于合格品最低标准 99.50%'},
+   {t:b.prodDate+' 11:35',by:'李建国',act:'启动 OOS 调查',note:'指派调查负责人：李建国'},
+   {t:b.prodDate+' 13:10',by:'李建国',act:'实验室调查',note:'核查滴定管校准记录、标准液有效期、原始记录计算过程，未发现实验室差错'},
+   {t:b.prodDate+' 14:00',by:'王秀英',act:'批准复检',note:'同意对原留样进行双平行复检'}
+  ],
+  retest:{val:99.58,by:'王 磊',at:b.prodDate+' 16:20',note:'原留样双平行复检，平均值 99.58%'}
+ };
+ OOSL.push(o);
+ /* 复检结果作为第2轮写入，首检值保留 */
+ SEQ.res++;
+ RESULTS.push({id:'R'+pad(SEQ.res,6),batch:b.code,code:'DCDA',raw:99.58,round:2,type:'复检',
+  reportable:false,analyst:'王 磊',date:b.prodDate,time:'16:20',instr:'DT-01',method:P('DCDA').method,
+  note:'OOS 复检（原留样双平行）',dur:2,oos:o.no});
+ RESULTS.filter(r=>r.batch===b.code&&r.code==='DCDA'&&r.round===1).forEach(r=>r.oos=o.no);
+ addAudit({time:o.found,user:'系统',role:'系统',act:'触发OOS',target:b.code+' / 双氰胺含量',old:'—',neu:o.no,reason:'检测值 99.42 低于合格品最低标准 99.50'});
+ addAudit({time:b.prodDate+' 16:20',user:'王 磊',role:'化验员',act:'录入复检结果',target:b.code+' / 双氰胺含量',old:'—',neu:'99.58（第2轮·复检）',reason:'首检值 99.42 完整保留，未被覆盖',sign:'PIN电子签名'});
+}
+
+/* COA */
+function genCOA(){
+ BATCHES.filter(b=>b.status==='已放行').forEach(b=>{
+  SEQ.coa++;
+  COAS.push({
+   no:'COA-DCDA-2026-'+pad(238+SEQ.coa,6), batch:b.code, product:'双氰胺',
+   grade:b.finalGrade||b.targetGrade, tpl:'标准COA',
+   issued:b.relAt||b.prodDate+' 15:08', by:'王秀英', ver:'V1.0',
+   retest: (()=>{const d=new Date(b.prodDate);d.setFullYear(d.getFullYear()+2);return d.toISOString().slice(0,10);})()
+  });
+ });
+}
+
+function genNotifs(){
+ NOTIFS=[
+  {t:'2026-08-17 08:31',type:'待审核',lv:'info',msg:'批次 NX-2026-S1-P028 已提交，等待审核',to:['化验室主任','QC&QA经理'],go:['review',null]},
+  {t:'2026-08-17 08:05',type:'OOS',  lv:'bad', msg:'OOS-DCDA-2026-001 调查中：NX-2026-S1-P029 双氰胺含量 99.42%',to:['化验室主任','QC&QA经理'],go:['oos',null]},
+  {t:'2026-08-17 07:58',type:'待放行',lv:'warn',msg:'3 个批次等待最终放行（含 1 个降级建议）',to:['QC&QA经理'],go:['release',null]},
+  {t:'2026-08-16 22:14',type:'数据预警',lv:'warn',msg:'钙含量连续 7 批呈上升趋势，已触发 SPC 判异规则 3',to:['化验室主任','QC&QA经理'],go:['spc',null]},
+  {t:'2026-08-16 20:40',type:'新检验任务',lv:'info',msg:'样品 DCDA-260816-002（NX-2026-S1-P030）已分配给您',to:['化验员'],go:['mytask',null]},
+  {t:'2026-08-16 15:02',type:'COA',  lv:'ok',  msg:'COA-DCDA-2026-000262 已生成并批准',to:['销售人员','QC&QA经理'],go:['coa',null]},
+  {t:'2026-08-15 09:30',type:'规格',  lv:'info',msg:'规格 DCDA-SPEC-001 V1.0 将于 2027-12-31 失效',to:['QC&QA经理'],go:['spec',null]}
+ ];
+}
+
+function genRetains(){
+ BATCHES.forEach(b=>{
+  const d=new Date(b.prodDate); const exp=new Date(d.getTime()); exp.setFullYear(exp.getFullYear()+2);
+  RETAINS.push({batch:b.code,no:b.sampleNo+'-R',pos:b.retainPos,qty:b.retainQty,
+   at:b.sampleDate,exp:exp.toISOString().slice(0,10),
+   status:'在库',by:b.sampler,checked:b.idx%6===0?'已复查':'—'});
+ });
+}
+
+function buildData(){
+ genBatches(); genResults(); assignStatus(); genOOS(); genRetains(); genNotifs();
+}
+/* ============================================================
+   核心算法引擎：修约判定 / 自动定级 / 三层结果判定 / TAT / 统计 / SPC
+   ============================================================ */
+
+/* ---------- 1. 修约（GB/T 8170 修约值比较法） ---------- */
+function roundGB(v,dg){
+ if(v===null||v===undefined||v==='')return null;
+ const n=Number(v); if(isNaN(n))return null;
+ const f=Math.pow(10,dg);
+ // 四舍六入五成双
+ const x=n*f, i=Math.floor(x), r=x-i;
+ let out;
+ if(r>0.5) out=i+1;
+ else if(r<0.5) out=i;
+ else out=(i%2===0)?i:i+1;
+ return +(out/f).toFixed(dg);
+}
+const fmt=(v,code)=>{ if(v===null||v===undefined||v==='')return '—';
+ const p=P(code); if(!p||p.dir==='text')return v; return Number(v).toFixed(p.dgShow); };
+
+/* ---------- 2. 规格文本 ---------- */
+function specText(code,grade){
+ const s=SPEC[code]?SPEC[code][grade]:undefined;
+ if(s===null||s===undefined)return '—';
+ const p=P(code);
+ if(p.dir==='text')return s;
+ if(p.dir==='range')return `${s[0]}–${s[1]}`;
+ if(p.dir==='ge')return `≥${Number(s).toFixed(p.dg)}`;
+ return `≤${Number(s).toFixed(p.dg)}`;
+}
+
+/* ---------- 3. 单项判定（相对某等级）：pass / warn / fail / na ---------- */
+function judge(code,raw,grade){
+ const p=P(code), s=SPEC[code]?SPEC[code][grade]:undefined;
+ if(raw===null||raw===undefined||raw==='')return {v:'none'};
+ if(s===null||s===undefined)return {v:'na'};
+ if(p.dir==='text') return {v: String(raw).trim()===String(s).trim()?'pass':'fail', rv:raw};
+ const rv=roundGB(raw,p.dg), w=warnOf(code,grade);
+ if(p.dir==='ge'){ if(rv<s)return{v:'fail',rv,gap:+(s-rv).toFixed(p.dg)}; if(w!==null&&rv<w)return{v:'warn',rv}; return{v:'pass',rv}; }
+ if(p.dir==='le'){ if(rv>s)return{v:'fail',rv,gap:+(rv-s).toFixed(p.dg)}; if(w!==null&&rv>w)return{v:'warn',rv}; return{v:'pass',rv}; }
+ if(p.dir==='range'){ if(rv<s[0]||rv>s[1])return{v:'fail',rv,gap:+(rv<s[0]?s[0]-rv:rv-s[1]).toFixed(p.dg)};
+   if(w&&(rv<w[0]||rv>w[1]))return{v:'warn',rv}; return{v:'pass',rv}; }
+ return {v:'na'};
+}
+const JT={pass:['合格','t-ok'],warn:['预警','t-warn'],fail:['超标','t-bad'],na:['不检测','t-mute'],none:['待检','t-mute']};
+const judgeTag=j=>`<span class="tag ${JT[j.v][1]}">${JT[j.v][0]}</span>`;
+
+/* ---------- 4. 报告值（reportable 的那一轮） ---------- */
+function resultsOf(batch){ return RESULTS.filter(r=>r.batch===batch); }
+function reportVals(batch){
+ const o={};
+ RESULTS.filter(r=>r.batch===batch&&r.reportable).forEach(r=>o[r.code]=r.raw);
+ return o;
+}
+
+/* ---------- 5. 自动定级引擎 ---------- */
+function evaluateGrade(batchCode){
+ const b=BATCHES.find(x=>x.code===batchCode); if(!b)return null;
+ const vals=reportVals(batchCode);
+ if(!Object.keys(vals).length)
+  return {achieved:null,detail:GRADES.map(g=>({grade:g,ok:false,fails:[],missing:[],warns:[]})),
+          blocker:null,verdict:'待检',target:b.targetGrade,warns:[]};
+ const detail=[];
+ let achieved=null;
+ GRADES.forEach(g=>{
+  const need=PARAMS.filter(p=>SPEC[p.code]&&SPEC[p.code][g]!==null&&SPEC[p.code][g]!==undefined);
+  const missing=[], fails=[], warns=[];
+  need.forEach(p=>{
+   if(!b.plan[p.code]){ missing.push({code:p.code,name:p.name,why:'未勾选检验'}); return; }
+   const v=vals[p.code];
+   if(v===undefined||v===null||v===''){ missing.push({code:p.code,name:p.name,why:'未出结果'}); return; }
+   const j=judge(p.code,v,g);
+   if(j.v==='fail') fails.push({code:p.code,name:p.name,val:v,spec:specText(p.code,g),gap:j.gap,unit:p.unit});
+   if(j.v==='warn') warns.push({code:p.code,name:p.name});
+  });
+  const ok = fails.length===0 && missing.length===0;
+  detail.push({grade:g,ok,fails,missing,warns});
+  if(ok&&achieved===null) achieved=g;
+ });
+ // 卡级项：achieved 之上一级的失败项
+ let blocker=null;
+ const ai=achieved?GRADES.indexOf(achieved):GRADES.length;
+ if(ai>0){ const up=detail[ai-1]; if(up&&(up.fails.length||up.missing.length)) blocker={grade:up.grade,fails:up.fails,missing:up.missing}; }
+ const tgt=b.targetGrade;
+ let verdict;
+ if(achieved===null) verdict='OOS';
+ else if(GRADES.indexOf(achieved)<=GRADES.indexOf(tgt)) verdict='合格';
+ else verdict='降级建议';
+ const anyWarn=detail.find(d=>d.grade===(achieved||'合格品'));
+ return {achieved,detail,blocker,verdict,target:tgt,warns:anyWarn?anyWarn.warns:[]};
+}
+function gradeOf(code){ const e=evaluateGrade(code); return e?e.achieved:null; }
+
+/* ---------- 6. TAT 排产 ---------- */
+function tatOf(b){
+ const items=PARAMS.filter(p=>b.plan[p.code]);
+ const total=items.reduce((s,p)=>Math.max(s,p.dur),0);   // 并行 → 关键路径 = 最长项
+ const sum  =items.reduce((s,p)=>s+p.dur,0);
+ const bott =items.slice().sort((a,c)=>c.dur-a.dur)[0];
+ return {items,parallel:+total.toFixed(2),serial:+sum.toFixed(2),bottleneck:bott};
+}
+
+/* ---------- 7. 统计 ---------- */
+function stats(arr){
+ const a=arr.filter(v=>typeof v==='number'&&!isNaN(v)).slice().sort((x,y)=>x-y);
+ const n=a.length; if(!n)return null;
+ const mean=a.reduce((s,v)=>s+v,0)/n;
+ const sd=n>1?Math.sqrt(a.reduce((s,v)=>s+(v-mean)**2,0)/(n-1)):0;
+ const q=p=>{const i=(n-1)*p, lo=Math.floor(i), hi=Math.ceil(i); return a[lo]+(a[hi]-a[lo])*(i-lo);};
+ return {n,mean,sd,var:sd*sd,min:a[0],max:a[n-1],range:a[n-1]-a[0],median:q(.5),p25:q(.25),p75:q(.75)};
+}
+function capability(code,grade,arr){
+ const st=stats(arr); if(!st||st.sd===0)return null;
+ const s=SPEC[code]?SPEC[code][grade]:null; if(s===null||s===undefined)return null;
+ const p=P(code); const o={type:p.dir};
+ // 短期用样本SD近似（原型），Pp/Ppk 用整体SD
+ if(p.dir==='le'){ o.CPU=(s-st.mean)/(3*st.sd); o.Cpk=o.CPU; o.PPU=o.CPU; o.Ppk=o.CPU; o.note='单侧上限规格 → 仅 CPU 有效，Cp 不适用'; }
+ else if(p.dir==='ge'){ o.CPL=(st.mean-s)/(3*st.sd); o.Cpk=o.CPL; o.PPL=o.CPL; o.Ppk=o.CPL; o.note='单侧下限规格 → 仅 CPL 有效，Cp 不适用'; }
+ else if(p.dir==='range'){ o.Cp=(s[1]-s[0])/(6*st.sd); o.CPU=(s[1]-st.mean)/(3*st.sd); o.CPL=(st.mean-s[0])/(3*st.sd);
+   o.Cpk=Math.min(o.CPU,o.CPL); o.Ppk=o.Cpk; o.note='双侧规格 → Cp / Cpk 均适用'; }
+ o.stats=st; return o;
+}
+
+/* ---------- 8. SPC：I-MR + Nelson 判异 ---------- */
+function imr(arr){
+ const n=arr.length; if(n<2)return null;
+ const mr=[]; for(let i=1;i<n;i++)mr.push(Math.abs(arr[i]-arr[i-1]));
+ const mean=arr.reduce((s,v)=>s+v,0)/n, mrbar=mr.reduce((s,v)=>s+v,0)/mr.length;
+ const sig=mrbar/1.128;
+ return {CL:mean,UCL:mean+2.66*mrbar,LCL:mean-2.66*mrbar,sigma:sig,
+   mr,mrCL:mrbar,mrUCL:3.267*mrbar,mrLCL:0};
+}
+function nelson(arr,c){
+ if(!c)return [];
+ const out=[], n=arr.length, {CL,sigma}=c;
+ const zone=v=>(v-CL)/sigma;
+ // 规则1：1点超出3σ
+ arr.forEach((v,i)=>{ if(Math.abs(zone(v))>3) out.push({i,rule:1,txt:'规则1：单点超出 ±3σ 控制限'}); });
+ // 规则2：连续9点位于中心线同侧
+ for(let i=8;i<n;i++){ const s=arr.slice(i-8,i+1); if(s.every(v=>v>CL)||s.every(v=>v<CL)) out.push({i,rule:2,txt:'规则2：连续 9 点位于中心线同一侧'}); }
+ // 规则3：连续6点持续上升或下降
+ for(let i=5;i<n;i++){ const s=arr.slice(i-5,i+1); let up=true,dn=true;
+  for(let k=1;k<s.length;k++){ if(s[k]<=s[k-1])up=false; if(s[k]>=s[k-1])dn=false; }
+  if(up)out.push({i,rule:3,txt:'规则3：连续 6 点持续上升（过程存在漂移）'});
+  if(dn)out.push({i,rule:3,txt:'规则3：连续 6 点持续下降（过程存在漂移）'}); }
+ // 规则5：连续3点中有2点超出2σ同侧
+ for(let i=2;i<n;i++){ const s=arr.slice(i-2,i+1);
+  if(s.filter(v=>zone(v)>2).length>=2) out.push({i,rule:5,txt:'规则5：连续 3 点中 2 点超出 +2σ'});
+  if(s.filter(v=>zone(v)<-2).length>=2) out.push({i,rule:5,txt:'规则5：连续 3 点中 2 点超出 -2σ'}); }
+ // 规则6：连续5点中有4点超出1σ同侧
+ for(let i=4;i<n;i++){ const s=arr.slice(i-4,i+1);
+  if(s.filter(v=>zone(v)>1).length>=4) out.push({i,rule:6,txt:'规则6：连续 5 点中 4 点超出 +1σ'});
+  if(s.filter(v=>zone(v)<-1).length>=4) out.push({i,rule:6,txt:'规则6：连续 5 点中 4 点超出 -1σ'}); }
+ // 去重
+ const seen={}, uniq=[];
+ out.forEach(o=>{const k=o.i+'-'+o.rule; if(!seen[k]){seen[k]=1;uniq.push(o);}});
+ return uniq.sort((a,b)=>a.i-b.i);
+}
+function pearson(x,y){
+ const n=Math.min(x.length,y.length); if(n<3)return null;
+ const mx=x.reduce((s,v)=>s+v,0)/n, my=y.reduce((s,v)=>s+v,0)/n;
+ let sxy=0,sxx=0,syy=0;
+ for(let i=0;i<n;i++){const a=x[i]-mx,b=y[i]-my; sxy+=a*b; sxx+=a*a; syy+=b*b;}
+ const r=sxy/Math.sqrt(sxx*syy);
+ const slope=sxy/sxx, icept=my-slope*mx;
+ return {r,r2:r*r,slope,icept,n,mx,my};
+}
+function movAvg(a,w){ return a.map((_,i)=>{const s=a.slice(Math.max(0,i-w+1),i+1); return s.reduce((x,v)=>x+v,0)/s.length;}); }
+
+/* ---------- 9. 客户适配 ---------- */
+function custMatch(batchCode,cust){
+ const vals=reportVals(batchCode), rows=[];
+ let ok=true;
+ Object.keys(cust.limits).forEach(code=>{
+  const p=P(code), lim=cust.limits[code], v=vals[code];
+  let st;
+  if(v===undefined||v===null){ st='缺项'; ok=false; }
+  else{ const rv=roundGB(v,p.dg);
+    st = (p.dir==='ge') ? (rv>=lim?'符合':'不符合') : (rv<=lim?'符合':'不符合');
+    if(st==='不符合')ok=false; }
+  rows.push({code,name:p.name,unit:p.unit,lim:(p.dir==='ge'?'≥':'≤')+lim,val:v===undefined?null:v,st});
+ });
+ return {ok,rows};
+}
+
+/* ---------- 10. SVG 图表 ---------- */
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function lineChart(o){
+ const W=o.w||900,H=o.h||300,L=58,R=o.R||120,T=14,B=42;
+ const pw=W-L-R, ph=H-T-B, d=(o.data||[]).filter(p=>typeof p.y==='number'&&!isNaN(p.y));
+ if(!d.length)return '<div class="empty">无数据</div>';
+ const ys=[].concat(d.map(p=>p.y), o.lines?o.lines.map(l=>l.y):[]).filter(v=>typeof v==='number'&&!isNaN(v));
+ let mn=Math.min.apply(null,ys), mx=Math.max.apply(null,ys);
+ const padv=(mx-mn)*0.14||Math.abs(mx*0.02)||1; mn-=padv; mx+=padv;
+ const X=i=>L+(d.length===1?pw/2:i*pw/(d.length-1));
+ const Y=v=>T+ph-(v-mn)/(mx-mn)*ph;
+ let s=`<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">`;
+ // 网格 + Y 轴
+ for(let k=0;k<=5;k++){ const v=mn+(mx-mn)*k/5, y=Y(v);
+  s+=`<line class="gl" x1="${L}" y1="${y.toFixed(1)}" x2="${L+pw}" y2="${y.toFixed(1)}"/>`;
+  s+=`<text x="${L-7}" y="${(y+3.5).toFixed(1)}" text-anchor="end">${v.toFixed(o.dg==null?2:o.dg)}</text>`; }
+ s+=`<line x1="${L}" y1="${T}" x2="${L}" y2="${T+ph}" stroke="#ccd3dc"/><line x1="${L}" y1="${T+ph}" x2="${L+pw}" y2="${T+ph}" stroke="#ccd3dc"/>`;
+ // X 标签
+ const step=Math.max(1,Math.ceil(d.length/14));
+ d.forEach((p,i)=>{ if(i%step)return;
+  s+=`<text x="${X(i).toFixed(1)}" y="${T+ph+15}" text-anchor="middle">${esc(p.x)}</text>`;
+  if(p.x2)s+=`<text x="${X(i).toFixed(1)}" y="${T+ph+27}" text-anchor="middle" style="font-size:9px">${esc(p.x2)}</text>`; });
+ // 参考线
+ (o.lines||[]).forEach(l=>{ if(typeof l.y!=='number'||isNaN(l.y))return; const y=Y(l.y);
+  if(y<T-2||y>T+ph+2)return;
+  s+=`<line x1="${L}" y1="${y.toFixed(1)}" x2="${L+pw}" y2="${y.toFixed(1)}" stroke="${l.c}" stroke-width="1.2" stroke-dasharray="${l.dash||'5,4'}"/>`;
+  s+=`<text x="${L+pw+6}" y="${(y+3.5).toFixed(1)}" fill="${l.c}" style="font-size:10px">${esc(l.t)}</text>`; });
+ // 移动平均
+ if(o.ma){ let pth=''; o.ma.forEach((v,i)=>{pth+=(i?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)+' ';});
+  s+=`<path d="${pth}" fill="none" stroke="#9aa7b8" stroke-width="1.6" stroke-dasharray="4,3"/>`; }
+ // 主折线
+ let path=''; d.forEach((p,i)=>{path+=(i?'L':'M')+X(i).toFixed(1)+' '+Y(p.y).toFixed(1)+' ';});
+ s+=`<path d="${path}" fill="none" stroke="${o.color||'#1f5fa8'}" stroke-width="1.8"/>`;
+ // 点
+ d.forEach((p,i)=>{ const c=p.c||o.color||'#1f5fa8', r=p.r||3.2;
+  s+=`<circle cx="${X(i).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="${r}" fill="${c}" stroke="#fff" stroke-width="1"><title>${esc(p.tip||'')}</title></circle>`;
+  if(p.flag)s+=`<circle cx="${X(i).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="${r+3.5}" fill="none" stroke="#b3261e" stroke-width="1.4"/>`; });
+ return s+'</svg>';
+}
+function scatterChart(o){
+ const W=o.w||760,H=o.h||330,L=62,R=22,T=14,B=44, pw=W-L-R, ph=H-T-B, d=o.data;
+ if(d.length<2)return '<div class="empty">数据不足</div>';
+ const xs=d.map(p=>p.x), ys=d.map(p=>p.y);
+ let x0=Math.min.apply(null,xs),x1=Math.max.apply(null,xs),y0=Math.min.apply(null,ys),y1=Math.max.apply(null,ys);
+ const px=(x1-x0)*.09||1, py=(y1-y0)*.09||1; x0-=px;x1+=px;y0-=py;y1+=py;
+ const X=v=>L+(v-x0)/(x1-x0)*pw, Y=v=>T+ph-(v-y0)/(y1-y0)*ph;
+ let s=`<svg class="chart" viewBox="0 0 ${W} ${H}">`;
+ for(let k=0;k<=5;k++){const v=y0+(y1-y0)*k/5,y=Y(v);
+  s+=`<line class="gl" x1="${L}" y1="${y.toFixed(1)}" x2="${L+pw}" y2="${y.toFixed(1)}"/><text x="${L-7}" y="${(y+3.5).toFixed(1)}" text-anchor="end">${v.toFixed(o.dgy||2)}</text>`;}
+ for(let k=0;k<=5;k++){const v=x0+(x1-x0)*k/5,x=X(v);
+  s+=`<line class="gl" x1="${x.toFixed(1)}" y1="${T}" x2="${x.toFixed(1)}" y2="${T+ph}"/><text x="${x.toFixed(1)}" y="${T+ph+15}" text-anchor="middle">${v.toFixed(o.dgx||1)}</text>`;}
+ s+=`<line x1="${L}" y1="${T}" x2="${L}" y2="${T+ph}" stroke="#ccd3dc"/><line x1="${L}" y1="${T+ph}" x2="${L+pw}" y2="${T+ph}" stroke="#ccd3dc"/>`;
+ if(o.fit){ const a=o.fit.icept+o.fit.slope*x0, b=o.fit.icept+o.fit.slope*x1;
+  s+=`<line x1="${X(x0).toFixed(1)}" y1="${Y(a).toFixed(1)}" x2="${X(x1).toFixed(1)}" y2="${Y(b).toFixed(1)}" stroke="#b3261e" stroke-width="1.6" stroke-dasharray="6,4"/>`;}
+ d.forEach(p=>{s+=`<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="4" fill="#1f5fa8" fill-opacity=".72" stroke="#fff"><title>${esc(p.tip||'')}</title></circle>`;});
+ s+=`<text x="${L+pw/2}" y="${H-6}" text-anchor="middle">${esc(o.xlab||'')}</text>`;
+ s+=`<text x="13" y="${T+ph/2}" text-anchor="middle" transform="rotate(-90 13 ${T+ph/2})">${esc(o.ylab||'')}</text>`;
+ return s+'</svg>';
+}
+function barChart(o){
+ const W=o.w||760,H=o.h||260,L=58,R=18,T=14,B=44, pw=W-L-R, ph=H-T-B, d=o.data;
+ if(!d.length)return '<div class="empty">无数据</div>';
+ const mx=Math.max.apply(null,d.map(p=>p.y))*1.15||1;
+ const bw=pw/d.length*0.58;
+ let s=`<svg class="chart" viewBox="0 0 ${W} ${H}">`;
+ for(let k=0;k<=4;k++){const v=mx*k/4,y=T+ph-v/mx*ph;
+  s+=`<line class="gl" x1="${L}" y1="${y.toFixed(1)}" x2="${L+pw}" y2="${y.toFixed(1)}"/><text x="${L-7}" y="${(y+3.5).toFixed(1)}" text-anchor="end">${v.toFixed(o.dg||1)}</text>`;}
+ d.forEach((p,i)=>{ const x=L+pw*(i+0.5)/d.length-bw/2, h=p.y/mx*ph;
+  s+=`<rect x="${x.toFixed(1)}" y="${(T+ph-h).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1,h).toFixed(1)}" fill="${p.c||'#1f5fa8'}" rx="1"><title>${esc(p.tip||'')}</title></rect>`;
+  s+=`<text x="${(x+bw/2).toFixed(1)}" y="${(T+ph-h-5).toFixed(1)}" text-anchor="middle" style="font-size:10px;fill:#4a5768">${p.lab||p.y.toFixed(o.dg||1)}</text>`;
+  s+=`<text x="${(x+bw/2).toFixed(1)}" y="${T+ph+15}" text-anchor="middle">${esc(p.x)}</text>`;});
+ s+=`<line x1="${L}" y1="${T+ph}" x2="${L+pw}" y2="${T+ph}" stroke="#ccd3dc"/>`;
+ return s+'</svg>';
+}
+/* 二维码（原型示意图案，由编号哈希生成） */
+function qrSvg(text,size){
+ const n=25, cell=(size||110)/n; let h=0;
+ for(let i=0;i<text.length;i++)h=(h*31+text.charCodeAt(i))&0x7fffffff;
+ const bit=(x,y)=>{let v=(x*73856093)^(y*19349663)^h; v=(v^(v>>13))*1274126177; return ((v>>7)&1)===1;};
+ const fnd=(x,y)=>(x<7&&y<7)||(x>n-8&&y<7)||(x<7&&y>n-8);
+ let s=`<svg class="qr" width="${size||110}" height="${size||110}" viewBox="0 0 ${n} ${n}"><rect width="${n}" height="${n}" fill="#fff"/>`;
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+  let on;
+  if(fnd(x,y)){ const lx=x<7?x:(x>n-8?x-(n-7):0), ly=y<7?y:(y>n-8?y-(n-7):0);
+   on=(lx===0||lx===6||ly===0||ly===6)||(lx>=2&&lx<=4&&ly>=2&&ly<=4); }
+  else if((x<8&&y<8)||(x>n-9&&y<8)||(x<8&&y>n-9)) on=false;
+  else on=bit(x,y);
+  if(on)s+=`<rect x="${x}" y="${y}" width="1" height="1" fill="#121a24"/>`;}
+ return s+'</svg>';
+}
+/* ============================================================
+   应用外壳：登录 / 导航 / 路由 / 弹窗 / 通知 / 全局搜索
+   ============================================================ */
+let ME=null, ROUTE='home', ARG=null, NAVOPEN=false;
+const $=s=>document.querySelector(s);
+const $$=s=>Array.from(document.querySelectorAll(s));
+const now=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1,2)}-${pad(d.getDate(),2)} ${pad(d.getHours(),2)}:${pad(d.getMinutes(),2)}`;};
+
+/* ---------- toast ---------- */
+function toast(msg,type){
+ const w=$('#toast'); const e=document.createElement('div');
+ e.className='ts '+(type||''); e.textContent=msg; w.appendChild(e);
+ setTimeout(()=>{e.style.opacity='0';e.style.transition='opacity .3s';setTimeout(()=>e.remove(),320);},2800);
+}
+/* ---------- modal ---------- */
+let MODALCB=null;
+function modal(o){
+ const m=$('#modalHost');
+ m.innerHTML=`<div class="mask" id="mask"><div class="modal ${o.size||''}">
+  <h5>${o.title}<span class="x" onclick="closeModal()">&times;</span></h5>
+  <div class="mb">${o.body}</div>
+  ${o.footer===false?'':`<div class="mf">${o.footer||'<button class="btn" onclick="closeModal()">关闭</button>'}</div>`}
+ </div></div>`;
+ m.classList.remove('hide');
+ if(o.onOpen)setTimeout(o.onOpen,30);
+}
+function closeModal(){ $('#modalHost').classList.add('hide'); $('#modalHost').innerHTML=''; MODALCB=null; }
+
+/* ---------- 电子签名 ---------- */
+function signOff(o){
+ modal({title:'<span style="color:#1f5fa8">⛨</span>&nbsp;电子签名确认',size:'',
+  body:`<div class="hint ${o.level||''}">${o.warn}</div>
+   <div class="sigbox"><div class="t">签名含义：${o.meaning}</div>
+    <div>操作对象：<b>${o.target}</b></div>
+    <div>签 名 人：<b>${ME.name}</b>（${ME.role}·工号 ${ME.emp}）</div>
+    <div>签名时间：<b>${now()}</b></div></div>
+   ${o.extra||''}
+   <div class="fld" style="margin-top:14px"><label>请输入您的登录密码 / PIN 完成签名 <span style="color:#7b8794">（演示密码：123456）</span></label>
+   <div class="pinbox"><input type="password" id="pinIn" maxlength="12" placeholder="••••••" autocomplete="off"><span id="pinErr" style="color:#b3261e;font-size:12px"></span></div></div>`,
+  footer:`<button class="btn" onclick="closeModal()">取消</button><button class="btn pri" onclick="doSign()">确认签名</button>`,
+  onOpen:()=>{const i=$('#pinIn');i.focus();i.onkeydown=e=>{if(e.key==='Enter')doSign();};}});
+ MODALCB=o.ok;
+}
+function doSign(){
+ const v=$('#pinIn').value;
+ if(v!==PIN){ $('#pinErr').textContent='密码/PIN 错误'; $('#pinIn').value=''; $('#pinIn').focus(); return; }
+ const cb=MODALCB; closeModal(); if(cb)cb();
+}
+
+/* ---------- 登录 ---------- */
+function renderLogin(){
+ $('#login').innerHTML=`<div class="lgwrap">
+  <div class="lgleft">
+    <div class="lgmark">YL</div>
+    <h1>${APPNAME}</h1><h2>${APPSUB}</h2><div class="en">${APPEN}</div>
+    <div class="lgfeat">
+      <div>批次全生命周期质量数据集中管理</div>
+      <div>录入 → 审核 → 放行 三级电子签名流转</div>
+      <div>自动规格判定与产品等级自动判级</div>
+      <div>SPC 控制图 · 趋势分析 · 过程能力</div>
+      <div>COA 自动生成与销售批号自助查询</div>
+      <div>原始数据不可删除 · 全链路审计追踪</div>
+    </div>
+  </div>
+  <div class="lgright">
+    <h3>用户登录</h3><div class="sub">请使用工号账号登录质量管理平台</div>
+    <div class="lgerr" id="lgerr"></div>
+    <div class="fld"><label>用户名</label><input id="lgu" placeholder="请输入登录名" autocomplete="off"></div>
+    <div class="fld"><label>密码</label><input id="lgp" type="password" placeholder="请输入密码"></div>
+    <button class="btn pri wide" onclick="doLogin()">登 录</button>
+    <div class="demo"><div class="t">演示账号（统一密码 123456，点击直接登录）</div>
+      ${USERS.filter(u=>u.role!=='系统管理员').map(u=>`<div class="duser" onclick="quick('${u.login}')"><b>${u.name}</b><span>${u.login}</span><span class="tag t-info">${u.role}</span></div>`).join('')}
+    </div>
+  </div></div>`;
+ $('#lgp').onkeydown=e=>{if(e.key==='Enter')doLogin();};
+}
+function quick(l){ $('#lgu').value=l; $('#lgp').value=PWD; doLogin(); }
+function doLogin(){
+ const u=$('#lgu').value.trim(), p=$('#lgp').value;
+ const user=USERS.find(x=>x.login===u);
+ if(!user||p!==PWD){ $('#lgerr').textContent='用户名或密码错误，请重试'; return; }
+ if(user.status!=='正常'){ $('#lgerr').textContent='该账号已被禁用'; return; }
+ ME=user; user.last=now();
+ addAudit({time:now(),user:ME.name,role:ME.role,act:'用户登录',target:'系统',old:'—',neu:'登录成功',reason:''});
+ $('#login').classList.add('hide'); $('#app').classList.remove('hide');
+ ROUTE = ME.role==='销售人员' ? 'sales.query' : 'home';
+ renderShell(); render();
+}
+function logout(){
+ addAudit({time:now(),user:ME.name,role:ME.role,act:'用户登出',target:'系统',old:'—',neu:'—',reason:''});
+ ME=null; $('#app').classList.add('hide'); $('#login').classList.remove('hide'); renderLogin();
+}
+
+/* ---------- 导航 ---------- */
+function navDef(){
+ if(ME.role==='销售人员') return [
+  {g:'销售服务',items:[['sales.query','批号查询','▤'],['sales.coa','COA 下载','▦'],['sales.match','客户适配查询','⊞']]},
+  {g:'帮助',items:[['sales.help','使用说明','?']]}];
+ const pend=BATCHES.filter(b=>b.status==='待审核').length;
+ const rel =BATCHES.filter(b=>b.status==='待放行').length;
+ const oos =OOSL.filter(o=>o.status!=='已关闭').length;
+ const my  =BATCHES.filter(b=>b.status==='检验中'&&b.analyst===ME.name).length;
+ const nav=[
+  {g:'',items:[['home','首页 · 质量驾驶舱','⌂']]},
+  {g:'样品管理',items:[['sample.reg','样品登记','＋'],['sample.pending','待检样品','▤'],['sample.retain','留样管理','▣'],['sample.hist','样品历史','≡']]},
+  {g:'检验管理',items:[['test.my','我的检验任务','✎',my?my:0],['test.all','全部检验任务','▤'],['test.rec','检验记录','≡'],['test.retest','复检任务','↻']]},
+  {g:'审核中心',items:[['review.pending','待审核','◈',pend],['review.done','已审核','✓'],['review.reject','退回记录','↩']]},
+  {g:'批次放行',items:[['release.pending','待放行','◆',rel],['release.done','已放行','✓'],['release.bad','不合格批次','✕']]},
+  {g:'OOS 管理',items:[['oos.list','OOS 列表','⚠',oos]]},
+  {g:'质量分析',items:[['qa.overview','质量总览','▦'],['qa.trend','趋势分析','∿'],['qa.spc','SPC 控制图','⌇'],['qa.corr','参数相关性','⁘'],['qa.shift','班次/车间对比','▥'],['qa.month','月度统计','▤']]},
+  {g:'COA 管理',items:[['coa.list','COA 列表','▤'],['coa.verify','COA 验真','⛨'],['coa.tpl','COA 模板','▩']]},
+  {g:'规格管理',items:[['spec.matrix','产品规格矩阵','▦'],['spec.param','检验项目与方法','≡'],['spec.cust','客户专用规格','⊞'],['spec.ver','规格版本','◷']]},
+  {g:'查询与追溯',items:[['sales.query','批号查询','▤'],['audit','审计追踪','⛨']]}
+ ];
+ if(can(ME,'users')) nav.push({g:'系统',items:[['users','用户与权限','☰'],['settings','系统设置','⚙']]});
+ return nav;
+}
+function renderShell(){
+ const nv=navDef();
+ $('#nav').innerHTML=`<div class="nvhead"><div class="nvmark">YL</div><div><div class="tt">${APPNAME}</div><div class="ss">${APPSUB}</div></div></div>
+  <div class="nvscroll">${nv.map(g=>(g.g?`<div class="nvgrp">${g.g}</div>`:'')+g.items.map(it=>
+   `<div class="nvi" data-r="${it[0]}" onclick="go('${it[0]}')"><span class="ic">${it[2]}</span><span>${it[1]}</span>${it[3]?`<span class="bdg${it[0].indexOf('oos')<0&&it[0].indexOf('review')<0?' b':''}">${it[3]}</span>`:''}</div>`).join('')).join('')}</div>`;
+ $('#uname').textContent=ME.name; $('#urole').textContent=ME.role;
+ $('#uav').textContent=ME.name.replace(/\s/g,'').slice(-2);
+ const nn=NOTIFS.filter(n=>n.to.includes(ME.role)).length;
+ $('#ndot').textContent=nn; $('#ndot').style.display=nn?'':'none';
+}
+function go(r,a){ ROUTE=r; ARG=a===undefined?null:a; NAVOPEN=false; $('#nav').classList.remove('open'); render(); window.scrollTo(0,0); $('#page').scrollTop=0; }
+function markNav(){ $$('#nav .nvi').forEach(e=>e.classList.toggle('on',e.dataset.r===ROUTE)); }
+
+/* ---------- 通知 ---------- */
+function toggleNotif(){
+ const h=$('#notifHost');
+ if(!h.classList.contains('hide')){h.classList.add('hide');return;}
+ const list=NOTIFS.filter(n=>n.to.includes(ME.role));
+ const cmap={info:'#1f5fa8',warn:'#a76a00',bad:'#b3261e',ok:'#2f7d4f'};
+ h.innerHTML=`<div class="notif"><div class="nh">通知中心<span style="margin-left:auto;font-weight:400;color:#7b8794">${list.length} 条</span></div>
+  ${list.length?list.map(n=>`<div class="ni" onclick="go('${n.go[0]}');toggleNotif()">
+   <span class="dt" style="background:${cmap[n.lv]}"></span>
+   <span class="tx"><b>[${n.type}]</b> ${n.msg}<div class="tm">${n.t}</div></span></div>`).join(''):'<div class="empty">暂无通知</div>'}</div>`;
+ h.classList.remove('hide');
+}
+/* ---------- 全局搜索 ---------- */
+function gsearch(v){
+ const box=$('#gres'); v=v.trim();
+ if(v.length<2){box.classList.add('hide');return;}
+ const q=v.toUpperCase(), out=[];
+ BATCHES.filter(b=>b.code.toUpperCase().includes(q)||b.sampleNo.toUpperCase().includes(q)).slice(0,6)
+  .forEach(b=>out.push({k:'批次',t:b.code+' · '+b.sampleNo+' · '+b.status,go:['batch',b.code]}));
+ COAS.filter(c=>c.no.toUpperCase().includes(q)).slice(0,4).forEach(c=>out.push({k:'COA',t:c.no+' · '+c.batch,go:['coa.view',c.no]}));
+ OOSL.filter(o=>o.no.toUpperCase().includes(q)).slice(0,4).forEach(o=>out.push({k:'OOS',t:o.no+' · '+o.batch,go:['oos.view',o.no]}));
+ USERS.filter(u=>u.name.includes(v)||u.login.toUpperCase().includes(q)).slice(0,3).forEach(u=>out.push({k:'用户',t:u.name+' · '+u.role,go:['users',null]}));
+ CUSTOMERS.filter(c=>c.name.includes(v)||c.short.includes(v)).slice(0,3).forEach(c=>out.push({k:'客户',t:c.name+' · '+c.grade,go:['spec.cust',null]}));
+ box.innerHTML = out.length? out.map(o=>`<div class="it" onclick="go('${o.go[0]}',${o.go[1]?`'${o.go[1]}'`:'null'});$('#gres').classList.add('hide')"><span class="k">[${o.k}]</span> ${o.t}</div>`).join('')
+   : '<div class="empty">未找到匹配结果</div>';
+ box.classList.remove('hide');
+}
+document.addEventListener('click',e=>{
+ if(!e.target.closest('.gsearch')) $('#gres')&&$('#gres').classList.add('hide');
+ if(!e.target.closest('#notifBtn')&&!e.target.closest('#notifHost')) $('#notifHost')&&$('#notifHost').classList.add('hide');
+});
+
+/* ---------- 通用表格工具 ---------- */
+function tableSort(id,col,type){
+ const t=document.getElementById(id); if(!t)return;
+ const tb=t.tBodies[0], rows=Array.from(tb.rows);
+ const dir=t.dataset.sc===String(col)&&t.dataset.sd==='1'?-1:1;
+ t.dataset.sc=col; t.dataset.sd=dir===1?'1':'0';
+ rows.sort((a,b)=>{ let x=a.cells[col].dataset.v??a.cells[col].textContent.trim(), y=b.cells[col].dataset.v??b.cells[col].textContent.trim();
+  if(type==='n'){x=parseFloat(x)||0;y=parseFloat(y)||0; return (x-y)*dir;}
+  return String(x).localeCompare(String(y),'zh')*dir; });
+ rows.forEach(r=>tb.appendChild(r));
+}
+function exportCSV(id,name){
+ const t=document.getElementById(id); if(!t)return;
+ let csv='';
+ Array.from(t.rows).forEach(r=>{ csv+=Array.from(r.cells).map(c=>'"'+c.innerText.replace(/"/g,'""').replace(/\s+/g,' ').trim()+'"').join(',')+'\n'; });
+ const blob=new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'});
+ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=(name||'导出')+'.csv'; a.click();
+ toast('已导出 '+(name||'数据')+'.csv','ok');
+}
+function pageTitle(t,sub){ $('#crumb').innerHTML=`<b>${t}</b>${sub?sub:''}`; }
+function badge(v,c){return `<span class="tag ${c}">${v}</span>`;}
+/* ============================================================
+   视图 1：首页 / 样品管理 / 检验任务 / 结果录入 / 批次详情
+   ============================================================ */
+const gradeTag=g=>g?`<span class="tag ${g==='电子级'?'t-gr':g==='医药级'?'t-info':g==='合格品'||g==='一级品'?'t-mute':'t-ok'}">${g}</span>`:'<span class="tag t-bad">未定级</span>';
+
+/* -------------------- 首页 -------------------- */
+function vHome(){
+ pageTitle('首页 · 质量驾驶舱',`<span style="color:#7b8794">${COMPANY} · 双氰胺产线 · ${now()}</span>`);
+ const rel=BATCHES.filter(b=>b.status==='已放行'), all=BATCHES.length;
+ const pendRel=BATCHES.filter(b=>b.status==='待放行').length;
+ const pendRev=BATCHES.filter(b=>b.status==='待审核').length;
+ const oosN=OOSL.filter(o=>o.status!=='已关闭').length;
+ const graded=BATCHES.map(b=>({b,g:gradeOf(b.code)}));
+ const tested=BATCHES.filter(b=>evaluateGrade(b.code).verdict!=='待检');
+ const firstPass=tested.filter(b=>evaluateGrade(b.code).verdict==='合格').length;
+ const fpy=tested.length?(firstPass/tested.length*100).toFixed(2):'—';
+ const V=c=>BATCHES.map(b=>reportVals(b.code)[c]).filter(v=>typeof v==='number');
+ const s=c=>stats(V(c));
+ const gc={}; GRADES.forEach(g=>gc[g]=0); let ng=0;
+ graded.forEach(x=>{ if(evaluateGrade(x.b.code).verdict==='待检')return; if(x.g)gc[x.g]++; else ng++; });
+
+ const caSer=BATCHES.map(b=>({b,v:reportVals(b.code).CA})).filter(x=>typeof x.v==='number');
+ const caArr=caSer.map(x=>x.v);
+ const caIMR=imr(caArr);
+ // 首页仅显示主要判异规则（1/2/3），完整 Nelson 8 规则见 SPC 控制图页
+ const caFlags=nelson(caArr,caIMR).filter(f=>[1,2,3].includes(f.rule));
+
+ let h=`<div class="hint" id="demoGuide" style="display:flex;gap:14px;align-items:flex-start">
+  <div style="flex:1"><b>演示指引</b>（点击右侧可隐藏）<br>
+  <b>① 正常流程：</b>用 <code>analyst</code> 登录 → 我的检验任务 → 批次 <b>NX-2026-S1-P030</b> 录入结果 → 提交审核(PIN 123456) →
+   换 <code>supervisor</code> 审核 → 换 <code>qamanager</code> 放行 → 换 <code>sales</code> 输入批号查 COA。<br>
+  <b>② 降级演示（非 OOS）：</b>批次 <b>NX-2026-S1-P027</b> 三聚氰胺 520 ppm，目标医药级 → 系统自动判为<b>优级品·降级建议</b>。<br>
+  <b>③ 真 OOS 演示：</b>批次 <b>NX-2026-S1-P029</b> 双氰胺 99.42% 低于最低标准 → OOS 调查 → 复检 → 首检值永久保留 → 经理最终决定。</div>
+  <button class="btn sm" onclick="document.getElementById('demoGuide').remove()">隐藏</button></div>
+ <div class="grid g6" style="margin-bottom:14px">
+  ${kpi('本期生产批次',all,'批 · 2026-07-10 起','')}
+  ${kpi('已放行',rel.length,'占比 '+(rel.length/all*100).toFixed(1)+'%','g')}
+  ${kpi('待放行',pendRel,'需 QC&QA 经理处理','w')}
+  ${kpi('待审核',pendRev,'需化验室主任处理','')}
+  ${kpi('OOS 未关闭',oosN,'需调查处理','d')}
+  ${kpi('一次达标率',fpy+'<small>%</small>','达到目标等级批次占比','g')}
+ </div>`;
+
+ h+=`<div class="grid g4" style="margin-bottom:14px">
+  ${mini('双氰胺含量',s('DCDA'),'%',2)}${mini('钙含量',s('CA'),'ppm',0)}
+  ${mini('三聚氰胺',s('MEL'),'ppm',0)}${mini('加热减量',s('LOD'),'%',3)}
+ </div>`;
+
+ h+=`<div class="grid g2">
+  <div class="card"><h4>产品等级分布（系统自动判级结果）<span class="rt"><a onclick="go('qa.overview')">质量总览 ›</a></span></h4>
+   <div class="bd">${barChart({h:250,dg:0,data:GRADES.map(g=>({x:g,y:gc[g],lab:gc[g]+' 批',tip:g+'：'+gc[g]+' 批',
+     c:g==='电子级'?'#5b3ca8':g==='医药级'?'#1f5fa8':g==='优+级'?'#2f7d4f':g==='优级品'?'#4d8c5f':g==='一级品'?'#a76a00':'#6b7684'}))
+     .concat(ng?[{x:'未定级',y:ng,lab:ng+' 批',c:'#b3261e'}]:[])})}</div></div>
+  <div class="card"><h4>钙含量趋势（近 30 批）<span class="rt"><a onclick="go('qa.trend')">趋势分析 ›</a></span></h4>
+   <div class="bd">
+    <div class="legend"><span><i style="background:#1f5fa8"></i>检测值</span><span><i style="background:#b3261e"></i>规格上限(优级品 200)</span><span><i style="background:#a76a00"></i>内部预警 160</span><span><i style="background:#9aa7b8"></i>5点移动平均</span></div>
+    ${lineChart({h:230,dg:0,R:110,data:caSer.map((s,i)=>{const v=s.v,b=s.b;
+      const f=caFlags.find(x=>x.i===i);
+      return {x:b.code.slice(-4),x2:b.prodDate.slice(5),y:v,flag:!!f,c:v>200?'#b3261e':v>160?'#a76a00':'#1f5fa8',
+        tip:`${b.code}\n${b.prodDate} ${b.shift}班\n钙含量 ${v} ppm`+(f?'\n⚠ '+f.txt:'')};}),
+     ma:movAvg(caArr,5),
+     lines:[{y:200,c:'#b3261e',t:'USL 200'},{y:160,c:'#a76a00',t:'预警 160'},{y:caIMR?caIMR.CL:0,c:'#2f7d4f',t:'均值',dash:'2,3'}]})}
+    ${caFlags.length?`<div class="hint w" style="margin-top:8px">⚠ SPC 判异：${caFlags[caFlags.length-1].txt}。近 10 批钙含量呈阶梯上升，建议核查原料石灰氮批次与洗涤工序。</div>`:''}
+   </div></div>
+ </div>`;
+
+ const todo=BATCHES.filter(b=>['待审核','待放行','OOS','检验中'].includes(b.status));
+ h+=`<div class="card"><h4>待办事项（${todo.length}）<span class="rt"><span style="color:#7b8794;font-weight:400">按您的角色「${ME.role}」筛选</span></span></h4>
+  <div class="tbwrap" style="max-height:320px"><table class="tb zebra"><thead><tr>
+   <th>批号</th><th>样品号</th><th>目标等级</th><th>系统判级</th><th>状态</th><th>化验员</th><th>生产日期</th><th>班次</th><th>需处理人</th><th>操作</th></tr></thead><tbody>
+   ${todo.map(b=>{const e=evaluateGrade(b.code);
+    const who=b.status==='检验中'?b.analyst:b.status==='待审核'?'化验室主任':b.status==='待放行'?'QC&QA经理':'化验室主任';
+    return `<tr class="clk" onclick="go('batch','${b.code}')"><td class="mono">${b.code}</td><td class="mono">${b.sampleNo}</td>
+     <td>${gradeTag(b.targetGrade)}</td><td>${b.status==='检验中'?'<span class="tag t-mute">检验中</span>':gradeTag(e.achieved)}</td>
+     <td>${stTag(b.status)}</td><td>${b.analyst}</td><td>${b.prodDate}</td><td>${b.shift}班</td><td>${who}</td>
+     <td><button class="btn sm" onclick="event.stopPropagation();go('batch','${b.code}')">查看</button></td></tr>`;}).join('')}
+  </tbody></table></div></div>`;
+
+ h+=`<div class="grid g2">
+  <div class="card"><h4>最近审计记录<span class="rt"><a onclick="go('audit')">全部 ›</a></span></h4>
+   <div class="bd np"><table class="tb"><thead><tr><th>时间</th><th>用户</th><th>操作</th><th>对象</th><th>原值→新值</th></tr></thead><tbody>
+   ${AUDIT.slice().sort((a,b)=>b.time.localeCompare(a.time)).slice(0,8).map(a=>`<tr><td class="mono" style="font-size:11.5px">${a.time}</td><td>${a.user}</td>
+    <td>${a.act}</td><td class="mono" style="font-size:11.5px">${a.target}</td><td class="mono" style="font-size:11.5px">${a.old} → ${a.neu}</td></tr>`).join('')}
+   </tbody></table></div></div>
+  <div class="card"><h4>实验室 TAT（标准检测时间）<span class="rt"><a onclick="go('spec.param')">项目管理 ›</a></span></h4>
+   <div class="bd">${barChart({h:230,dg:1,data:PARAMS.filter(p=>p.dur>=0.2).sort((a,b)=>b.dur-a.dur).map(p=>({x:p.name.slice(0,4),y:p.dur,lab:p.dur+'h',
+     c:p.dur>=3?'#b3261e':p.dur>=1?'#a76a00':'#1f5fa8',tip:p.name+'：标准 '+p.dur+' 小时\n'+p.method}))})}
+    <div class="hint" style="margin-top:8px">全项并行检测关键路径 = <b>加热减量 4.0 h</b>；该项为放行周期瓶颈。</div></div></div>
+ </div>`;
+ return h;
+}
+function kpi(l,v,s,c){return `<div class="kpi ${c||''}"><div class="lb">${l}</div><div class="vl">${v}</div><div class="sub">${s}</div></div>`;}
+function mini(name,st,unit,dg){
+ if(!st)return '';
+ return `<div class="card" style="margin:0"><div class="bd" style="padding:11px 13px">
+  <div style="font-size:11.5px;color:#7b8794">${name} 平均值</div>
+  <div style="font-size:22px;font-weight:600;font-variant-numeric:tabular-nums">${st.mean.toFixed(dg)}<small style="font-size:11px;color:#7b8794;margin-left:3px">${unit}</small></div>
+  <div style="font-size:11px;color:#7b8794;margin-top:2px">范围 ${st.min.toFixed(dg)} ~ ${st.max.toFixed(dg)} ｜ SD ${st.sd.toFixed(dg+1)} ｜ n=${st.n}</div></div></div>`;
+}
+
+/* -------------------- 样品管理 -------------------- */
+function vSampleReg(){
+ pageTitle('样品登记','<span style="color:#7b8794">生产批次取样后登记样品并生成检验方案</span>');
+ const nb='NX-2026-S1-P'+pad(BATCHES.length+1,3);
+ const sn='DCDA-'+now().slice(2,10).replace(/-/g,'')+'-004';
+ let h=`<div class="hint">依据检验流程：<b>取样 → 留样 →（留样室 / 待检样）→ 检测</b>。登记后系统自动生成样品编号并按目标等级预勾选检验方案。</div>
+ <div class="grid g2"><div class="card"><h4>① 批次与取样信息</h4><div class="bd">
+ <div class="grid g2" style="gap:10px">
+  ${fld('产品','<select class="res" style="width:100%"><option>双氰胺 (DCDA)</option></select>')}
+  ${fld('目标等级',`<select class="res" id="regGrade" style="width:100%" onchange="regPlan()">${GRADES.map(g=>`<option ${g==='医药级'?'selected':''}>${g}</option>`).join('')}</select>`)}
+  ${fld('生产批号',`<input class="res" id="regBatch" style="width:100%;text-align:left" value="${nb}">`)}
+  ${fld('样品编号',`<input class="res" style="width:100%;text-align:left" value="${sn}" disabled>`)}
+  ${fld('车间','<select class="res" style="width:100%"><option>一车间</option><option>二车间</option></select>')}
+  ${fld('生产线','<select class="res" style="width:100%"><option>1#线</option><option>2#线</option></select>')}
+  ${fld('班次','<select class="res" id="regShift" style="width:100%"><option>早</option><option>中</option><option selected>夜</option></select>')}
+  ${fld('操作班组','<select class="res" style="width:100%"><option>甲班</option><option>乙班</option><option>丙班</option></select>')}
+  ${fld('数量 / 吨位','<input class="res" style="width:100%" value="22.0">')}
+  ${fld('生产日期',`<input class="res" type="date" style="width:100%;text-align:left" value="${now().slice(0,10)}">`)}
+  ${fld('取样日期',`<input class="res" type="date" style="width:100%;text-align:left" value="${now().slice(0,10)}">`)}
+  ${fld('取样时间',`<input class="res" type="time" style="width:100%;text-align:left" value="${now().slice(11)}">`)}
+  ${fld('取样点','<input class="res" style="width:100%;text-align:left" value="包装线出料口">')}
+  ${fld('取样人员',`<input class="res" style="width:100%;text-align:left" value="${ME.name}" disabled>`)}
+  ${fld('样品数量','<input class="res" style="width:100%" value="500 g">')}
+  ${fld('分号数量','<input class="res" style="width:100%" value="3">')}
+ </div></div></div>
+ <div class="card"><h4>② 检验方案（勾选后进行检测）</h4><div class="bd np">
+  <div class="hint" style="margin:12px 14px">基本项 <b>1–9</b> 默认必检；选择项 <b>10–13</b> 按客户要求勾选。<b>勾选项决定可判定的最高等级</b>（例：不检抽滤黑渣则无法判为电子级）。</div>
+  <table class="tb"><thead><tr><th style="width:34px"></th><th>序</th><th>检验项目</th><th>检测方法</th><th>仪器</th><th class="num">标准时长</th><th>类别</th></tr></thead><tbody id="regPlanBody"></tbody></table>
+  <div class="bd" id="regTat"></div>
+ </div></div></div>
+ <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" onclick="go('sample.pending')">取消</button>
+ <button class="btn pri" onclick="doReg()">登记样品并生成检验任务</button></div>`;
+ setTimeout(regPlan,10);
+ return h;
+}
+function fld(l,c){return `<div><label style="display:block;font-size:11.5px;color:#7b8794;margin-bottom:3px">${l}</label>${c}</div>`;}
+function regPlan(){
+ if(!$('#regPlanBody'))return;
+ const g=$('#regGrade')?$('#regGrade').value:'医药级';
+ const plan=makePlan(g,1);
+ $('#regPlanBody').innerHTML=PARAMS.map(p=>`<tr><td><label class="chk"><input type="checkbox" class="regchk" data-c="${p.code}" ${plan[p.code]?'checked':''} onchange="regTat()"></label></td>
+  <td class="mono">${p.no}</td><td><b>${p.name}</b><div style="font-size:10.5px;color:#7b8794">${p.en}</div></td>
+  <td style="font-size:11.5px">${p.method}</td><td class="mono" style="font-size:11.5px">${p.instr}</td>
+  <td class="num">${p.dur} h</td><td>${p.base?'<span class="tag t-info">基本项</span>':'<span class="tag t-mute">选择项</span>'}</td></tr>`).join('');
+ regTat();
+}
+function regTat(){
+ if(!$('#regTat'))return;
+ const sel=$$('.regchk').filter(c=>c.checked).map(c=>P(c.dataset.c));
+ if(!sel.length){$('#regTat').innerHTML='';return;}
+ const par=Math.max.apply(null,sel.map(p=>p.dur)), ser=sel.reduce((s,p)=>s+p.dur,0);
+ const bott=sel.slice().sort((a,b)=>b.dur-a.dur)[0];
+ const done=new Date(Date.now()+par*3600000);
+ $('#regTat').innerHTML=`<div class="hint g">已勾选 <b>${sel.length}</b> 项 ｜ 并行检测预计 <b>${par.toFixed(1)} h</b>（关键路径：${bott.name}）｜ 串行合计 ${ser.toFixed(1)} h
+  ｜ 预计完成：<b>${pad(done.getMonth()+1,2)}-${pad(done.getDate(),2)} ${pad(done.getHours(),2)}:${pad(done.getMinutes(),2)}</b></div>`;
+}
+function doReg(){
+ const code=$('#regBatch').value.trim();
+ if(BATCHES.find(b=>b.code===code)){toast('批号已存在','bad');return;}
+ const g=$('#regGrade').value, shift=$('#regShift').value;
+ const plan={}; $$('.regchk').forEach(c=>plan[c.dataset.c]=c.checked);
+ const d=now().slice(0,10);
+ const b={code,product:'双氰胺',productEn:'Dicyandiamide',targetGrade:g,workshop:'一车间',line:'1#线',shift,
+  team:'甲班',qty:22.0,prodDate:d,sampleNo:'DCDA-'+d.slice(2).replace(/-/g,'')+'-004',sampleDate:d,sampleTime:now().slice(11),
+  samplePoint:'包装线出料口',sampler:ME.name,sampleQty:'500 g',retainQty:'300 g',retainPos:'留样室 A-13',
+  analyst:ME.role==='化验员'?ME.name:'张 敏',specver:SPECV.id+' '+SPECV.ver,plan,status:'检验中',
+  subAt:'',revAt:'',relAt:'',subBy:'',revBy:'',relBy:'',idx:BATCHES.length+1,
+  material:'MTR-2026-131',inter:'INT-2026-231',subLots:3};
+ BATCHES.push(b);
+ RETAINS.push({batch:code,no:b.sampleNo+'-R',pos:b.retainPos,qty:'300 g',at:d,
+  exp:(()=>{const x=new Date(d);x.setFullYear(x.getFullYear()+2);return x.toISOString().slice(0,10);})(),status:'在库',by:ME.name,checked:'—'});
+ addAudit({time:now(),user:ME.name,role:ME.role,act:'样品登记',target:code+' / '+b.sampleNo,old:'—',neu:'检验中',reason:'新批次取样登记'});
+ toast('样品已登记，检验任务已生成：'+code,'ok');
+ go('test.entry',code);
+}
+
+function vSamplePending(){
+ pageTitle('待检样品');
+ const list=BATCHES.filter(b=>['检验中','待分配'].includes(b.status));
+ return listCard('待检样品（'+list.length+'）',list,'pend');
+}
+function vSampleHist(){
+ pageTitle('样品历史');
+ return listCard('全部样品（'+BATCHES.length+'）',BATCHES,'hist');
+}
+function listCard(title,list,key){
+ return `<div class="card"><h4>${title}<span class="rt">
+  <button class="btn sm" onclick="exportCSV('tb_${key}','${title}')">导出 CSV</button></span></h4>
+ <div class="toolbar"><input placeholder="搜索批号 / 样品号" oninput="filterTb('tb_${key}',this.value)" style="width:200px">
+  <label>状态</label><select onchange="filterTb('tb_${key}',this.value==='全部'?'':this.value)">
+   <option>全部</option>${Object.keys(ST).map(s=>`<option>${s}</option>`).join('')}</select>
+  <span style="margin-left:auto;color:#7b8794;font-size:12px">共 ${list.length} 条</span></div>
+ <div class="tbwrap"><table class="tb zebra" id="tb_${key}"><thead><tr>
+  <th onclick="tableSort('tb_${key}',0)">批号 ⇅</th><th>样品编号</th><th>产品</th><th>目标等级</th><th>系统判级</th>
+  <th onclick="tableSort('tb_${key}',5)">生产日期 ⇅</th><th>车间</th><th>班次</th><th class="num">吨位</th><th>取样时间</th><th>化验员</th><th>状态</th><th>检验项</th><th>操作</th></tr></thead><tbody>
+  ${list.map(b=>{const e=evaluateGrade(b.code); const nsel=PARAMS.filter(p=>b.plan[p.code]).length;
+   return `<tr class="clk" onclick="go('batch','${b.code}')">
+   <td class="mono">${b.code}</td><td class="mono">${b.sampleNo}</td><td>${b.product}</td>
+   <td>${gradeTag(b.targetGrade)}</td><td>${b.status==='检验中'?'<span class="tag t-mute">—</span>':gradeTag(e.achieved)}</td>
+   <td class="mono">${b.prodDate}</td><td>${b.workshop}</td><td>${b.shift}班</td><td class="num">${b.qty}</td>
+   <td class="mono">${b.sampleTime}</td><td>${b.analyst}</td><td>${stTag(b.status)}</td><td class="num">${nsel}/13</td>
+   <td><button class="btn sm" onclick="event.stopPropagation();go('batch','${b.code}')">详情</button></td></tr>`;}).join('')}
+ </tbody></table></div></div>`;
+}
+function filterTb(id,v){
+ const t=document.getElementById(id); if(!t)return; v=(v||'').toUpperCase();
+ Array.from(t.tBodies[0].rows).forEach(r=>{ r.style.display = !v||r.innerText.toUpperCase().includes(v) ? '' : 'none'; });
+}
+function vRetain(){
+ pageTitle('留样管理','<span style="color:#7b8794">留样室台账 · 到期提醒 · 复查记录</span>');
+ const today=now().slice(0,10);
+ const soon=RETAINS.filter(r=>r.exp<'2028-08-01').length;
+ return `<div class="grid g4" style="margin-bottom:12px">
+  ${kpi('留样总数',RETAINS.length,'份 · 在库','')}
+  ${kpi('留样室位置','A 区','12 个货位','m')}
+  ${kpi('标准留样量','300 g','每批次','m')}
+  ${kpi('留存期限','24 个月','自生产日期起','m')}</div>
+ <div class="card"><h4>留样台账<span class="rt"><button class="btn sm" onclick="exportCSV('tb_ret','留样台账')">导出 CSV</button></span></h4>
+ <div class="toolbar"><input placeholder="搜索批号 / 货位" oninput="filterTb('tb_ret',this.value)" style="width:220px"></div>
+ <div class="tbwrap"><table class="tb zebra" id="tb_ret"><thead><tr><th>批号</th><th>留样编号</th><th>货位</th><th>留样量</th><th>留样日期</th><th>到期日期</th><th>状态</th><th>留样人</th><th>复查</th><th>操作</th></tr></thead><tbody>
+ ${RETAINS.map(r=>`<tr><td class="mono">${r.batch}</td><td class="mono">${r.no}</td><td>${r.pos}</td><td class="num">${r.qty}</td>
+  <td class="mono">${r.at}</td><td class="mono">${r.exp}</td><td>${badge(r.status,'t-ok')}</td><td>${r.by}</td>
+  <td>${r.checked==='已复查'?badge('已复查','t-info'):'—'}</td>
+  <td><button class="btn sm" onclick="toast('已登记留样复查记录（原型演示）','ok')">复查</button></td></tr>`).join('')}
+ </tbody></table></div></div>`;
+}
+
+/* -------------------- 检验任务 -------------------- */
+function vTasks(mine){
+ pageTitle(mine?'我的检验任务':'全部检验任务');
+ let list=BATCHES.filter(b=>['检验中','已退回'].includes(b.status));
+ if(mine)list=list.filter(b=>b.analyst===ME.name);
+ let h='';
+ if(!list.length) h+='<div class="hint">当前没有待检任务。可在「样品登记」创建新批次，或切换到「全部检验任务」查看。</div>';
+ h+=`<div class="grid g3" style="margin-bottom:12px">
+  ${kpi('待检任务',list.length,'个批次','w')}
+  ${kpi('今日已提交',BATCHES.filter(b=>b.subAt&&b.subAt.slice(0,10)===now().slice(0,10)).length,'个批次','')}
+  ${kpi('平均检测周期','4.0','小时（关键路径：加热减量）','m')}</div>`;
+ h+=`<div class="card"><h4>检验任务列表</h4><div class="tbwrap"><table class="tb zebra"><thead><tr>
+  <th>批号</th><th>样品编号</th><th>目标等级</th><th>检验项</th><th>预计完成</th><th>瓶颈项</th><th>取样时间</th><th>化验员</th><th>状态</th><th>操作</th></tr></thead><tbody>
+  ${list.map(b=>{const t=tatOf(b);
+   return `<tr><td class="mono">${b.code}</td><td class="mono">${b.sampleNo}</td><td>${gradeTag(b.targetGrade)}</td>
+   <td class="num">${t.items.length}/13</td><td class="num">${t.parallel} h</td><td>${t.bottleneck.name}</td>
+   <td class="mono">${b.sampleDate} ${b.sampleTime}</td><td>${b.analyst}</td><td>${stTag(b.status)}</td>
+   <td><button class="btn sm pri" onclick="go('test.entry','${b.code}')">录入结果</button>
+       <button class="btn sm" onclick="go('batch','${b.code}')">详情</button></td></tr>`;}).join('')}
+ </tbody></table></div></div>`;
+ h+=`<div class="card"><h4>检验项目标准时长与方法</h4><div class="tbwrap" style="max-height:none"><table class="tb"><thead><tr>
+  <th>序</th><th>检验项目</th><th>英文</th><th>检测方法</th><th>仪器编号</th><th class="num">标准时长</th><th>类别</th><th>判定方向</th><th class="num">修约位数</th></tr></thead><tbody>
+  ${PARAMS.map(p=>`<tr><td class="mono">${p.no}</td><td><b>${p.name}</b></td><td style="font-size:11.5px;color:#7b8794">${p.en}</td>
+   <td>${p.method}</td><td class="mono">${p.instr}</td><td class="num">${p.dur} h</td>
+   <td>${p.base?badge('基本项','t-info'):badge('选择项','t-mute')}</td>
+   <td>${({ge:'下限型 ≥',le:'上限型 ≤',range:'区间型',text:'定性'})[p.dir]}</td><td class="num">${p.dir==='text'?'—':p.dg}</td></tr>`).join('')}
+ </tbody></table></div></div>`;
+ return h;
+}
+
+/* -------------------- 检测结果录入（核心页） -------------------- */
+let ENTRY=null;
+function vEntry(code){
+ const b=BATCHES.find(x=>x.code===code)||BATCHES.find(x=>x.status==='检验中');
+ if(!b)return '<div class="empty">没有可录入的批次。请先在「样品登记」创建批次。</div>';
+ pageTitle('检测结果录入',`<span style="color:#7b8794">${b.code} · ${b.sampleNo} · 表单 ${FORMNO}</span>`);
+ const locked=!['检验中','已退回'].includes(b.status);
+ const ex=reportVals(b.code);
+ ENTRY={code:b.code,vals:Object.assign({},ex),notes:{},locked};
+ const t=tatOf(b);
+ let h='';
+ if(locked)h+=`<div class="hint w">该批次当前状态为 <b>${b.status}</b>，检测结果已锁定，化验员不可直接修改。如需更正请点击「申请更正」，由化验室主任或 QC&QA 经理处理。</div>`;
+ h+=`<div class="card"><div class="infobar">
+  ${ib('产品名称',b.product)}${ib('目标等级',b.targetGrade)}${ib('生产批号',b.code)}${ib('样品编号',b.sampleNo)}
+  ${ib('生产日期',b.prodDate)}${ib('车间 / 线别',b.workshop+' '+b.line)}${ib('班次',b.shift+'班 · '+b.team)}${ib('数量',b.qty+' 吨')}
+  ${ib('取样日期',b.sampleDate)}${ib('取样时间',b.sampleTime)}${ib('化验员',b.analyst)}${ib('规格版本',b.specver)}
+  ${ib('当前状态',b.status)}${ib('预计完成',t.parallel+' h')}</div></div>`;
+
+ h+=`<div class="card"><h4>检验方案（已勾选 ${t.items.length} / 13 项）<span class="rt">
+   <span style="color:#7b8794;font-weight:400;font-size:11.5px">基本项 1–9 ｜ 选择项 10–13 按客户要求勾选</span>
+   ${locked?'':'<button class="btn sm" onclick="togglePlanEdit()">调整检验方案</button>'}</span></h4>
+  <div class="bd" style="padding:10px 14px"><div style="display:flex;flex-wrap:wrap;gap:6px 16px">
+   ${PARAMS.map(p=>`<label class="chk" style="min-width:150px">
+     <input type="checkbox" class="planchk" data-c="${p.code}" ${b.plan[p.code]?'checked':''} ${locked?'disabled':''} onchange="planChange('${p.code}',this.checked)">
+     <span style="${b.plan[p.code]?'':'color:#9aa4b0'}">${p.no}. ${p.name}</span>
+     <span class="tag ${p.base?'t-info':'t-mute'}" style="transform:scale(.88)">${p.base?'基本':'选择'}</span></label>`).join('')}
+  </div></div></div>`;
+
+ h+=`<div class="card"><h4>检测结果录入<span class="rt"><span style="color:#7b8794;font-weight:400;font-size:11.5px">规格依据：${b.specver} · 目标等级 ${b.targetGrade} · 判定采用 GB/T 8170 修约值比较法</span></span></h4>
+  <div class="tbwrap" style="max-height:none"><table class="tb"><thead><tr>
+   <th style="width:34px">序</th><th>检验项目</th><th>检测方法</th><th>规格要求</th><th style="width:120px">检测结果</th><th>单位</th>
+   <th class="num">修约值</th><th>判定</th><th>仪器编号</th><th class="num">标准时长</th><th>备注</th></tr></thead>
+   <tbody id="entryBody"></tbody></table></div>
+  <div class="bd" id="entryFoot"></div></div>`;
+
+ h+=`<div class="grid g2"><div class="card"><h4>自动定级结果<span class="rt"><span style="color:#7b8794;font-weight:400;font-size:11.5px">实时计算</span></span></h4>
+   <div class="bd" id="gradePanel"></div></div>
+  <div class="card"><h4>检验进度与用时</h4><div class="bd" id="tatPanel"></div></div></div>`;
+
+ h+=`<div style="display:flex;gap:8px;justify-content:flex-end;margin-bottom:30px">
+  <button class="btn" onclick="go('batch','${b.code}')">查看批次详情</button>
+  ${locked?`<button class="btn" onclick="applyCorrect('${b.code}')">申请更正</button>`
+   :`<button class="btn" onclick="saveDraft()">保存草稿</button>
+     <button class="btn pri" onclick="submitEntry()">提交审核</button>`}</div>`;
+ setTimeout(renderEntry,10);
+ return h;
+}
+function ib(k,v){return `<div class="it"><div class="k">${k}</div><div class="v">${v}</div></div>`;}
+function togglePlanEdit(){ toast('可直接勾选/取消上方检验项目','');}
+function planChange(code,on){
+ const b=BATCHES.find(x=>x.code===ENTRY.code); b.plan[code]=on;
+ if(!on) delete ENTRY.vals[code];
+ addAudit({time:now(),user:ME.name,role:ME.role,act:'调整检验方案',target:b.code+' / '+P(code).name,old:on?'未检':'已选',neu:on?'已选':'未检',reason:'按客户要求调整检验项目'});
+ renderEntry(); renderShell(); markNav();
+}
+function renderEntry(){
+ if(!ENTRY||!$('#entryBody'))return;
+ const b=BATCHES.find(x=>x.code===ENTRY.code);
+ if(!b)return;
+ const g=b.targetGrade;
+ $('#entryBody').innerHTML=PARAMS.filter(p=>b.plan[p.code]).map(p=>{
+  const v=ENTRY.vals[p.code], j=judge(p.code,v,g);
+  const cls=j.v==='pass'?'ok':j.v==='warn'?'warn':j.v==='fail'?'bad':'';
+  const inp = p.dir==='text'
+   ? `<select class="res" style="width:110px" ${ENTRY.locked?'disabled':''} onchange="setVal('${p.code}',this.value)">
+      <option value="">—</option><option ${v==='白色结晶'?'selected':''}>白色结晶</option><option ${v==='微黄色结晶'?'selected':''}>微黄色结晶</option><option ${v==='结块'?'selected':''}>结块</option></select>`
+   : `<input class="res ${cls}" value="${v===undefined||v===null?'':v}" ${ENTRY.locked?'disabled':''}
+      oninput="setVal('${p.code}',this.value)" placeholder="输入">`;
+  return `<tr><td class="mono">${p.no}</td><td><b>${p.name}</b><div style="font-size:10.5px;color:#7b8794">${p.en}</div></td>
+   <td style="font-size:11.5px">${p.method}</td>
+   <td class="mono">${specText(p.code,g)}${warnOf(p.code,g)!==null&&p.dir!=='range'?`<div style="font-size:10.5px;color:#a76a00">预警 ${p.dir==='ge'?'<':'>'}${warnOf(p.code,g)}</div>`:''}</td>
+   <td>${inp}</td><td>${p.unit||'—'}</td>
+   <td class="num">${j.rv!==undefined&&p.dir!=='text'?j.rv.toFixed(p.dg):'—'}</td>
+   <td>${judgeTag(j)}${j.v==='fail'&&j.gap!==undefined?`<div style="font-size:10.5px;color:#b3261e">超 ${j.gap}${p.unit}</div>`:''}</td>
+   <td class="mono" style="font-size:11.5px">${p.instr}</td><td class="num">${p.dur} h</td>
+   <td><input class="res" style="width:100px;text-align:left" ${ENTRY.locked?'disabled':''} placeholder="备注" oninput="ENTRY.notes['${p.code}']=this.value" value="${ENTRY.notes[p.code]||''}"></td></tr>`;
+ }).join('');
+ const done=PARAMS.filter(p=>b.plan[p.code]&&ENTRY.vals[p.code]!==undefined&&ENTRY.vals[p.code]!=='').length;
+ const tot=PARAMS.filter(p=>b.plan[p.code]).length;
+ $('#entryFoot').innerHTML=`<div style="display:flex;gap:14px;align-items:center">
+  <div style="flex:1"><div class="prog"><i style="width:${(done/tot*100).toFixed(0)}%"></i></div></div>
+  <div style="font-size:12px;color:#4a5768">已录入 <b>${done}</b> / ${tot} 项</div></div>`;
+ renderGradePanel(); renderTatPanel();
+}
+function setVal(code,v){
+ const p=P(code);
+ ENTRY.vals[code]= p.dir==='text' ? (v||undefined) : (v===''?undefined:(isNaN(Number(v))?undefined:Number(v)));
+ renderEntry();
+ const inp=Array.from(document.querySelectorAll('#entryBody input.res')).find(i=>i.getAttribute('oninput').includes("'"+code+"'"));
+ if(inp&&p.dir!=='text'){inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length);}
+}
+function renderGradePanel(){
+ if(!ENTRY||!$('#gradePanel'))return;
+ const b=BATCHES.find(x=>x.code===ENTRY.code);
+ const vals=ENTRY.vals, detail=[]; let achieved=null;
+ GRADES.forEach(gr=>{
+  const need=PARAMS.filter(p=>SPEC[p.code]&&SPEC[p.code][gr]!==null&&SPEC[p.code][gr]!==undefined);
+  const missing=[],fails=[];
+  need.forEach(p=>{
+   if(!b.plan[p.code]){missing.push({name:p.name,why:'未勾选检验'});return;}
+   const v=vals[p.code];
+   if(v===undefined||v===null||v===''){missing.push({name:p.name,why:'未出结果'});return;}
+   const j=judge(p.code,v,gr);
+   if(j.v==='fail')fails.push({name:p.name,val:v,spec:specText(p.code,gr),gap:j.gap,unit:p.unit});});
+  const ok=!fails.length&&!missing.length; detail.push({grade:gr,ok,fails,missing});
+  if(ok&&achieved===null)achieved=gr;});
+ const ai=achieved?GRADES.indexOf(achieved):GRADES.length;
+ const up=ai>0?detail[ai-1]:null;
+ const anyVal=Object.keys(vals).length>0;
+ let h=`<div class="gradebar" style="margin-bottom:12px">${GRADES.map((g,i)=>
+  `<div class="${achieved===g?'cur':detail[i].ok?'pass':(anyVal&&detail[i].fails.length?'fail':'')}">${g}<div style="font-size:9.5px;margin-top:1px">${detail[i].ok?'满足':detail[i].fails.length?'不满足':'待定'}</div></div>`).join('')}</div>`;
+ if(!anyVal){ h+='<div class="empty" style="padding:16px">录入检测结果后自动判级</div>'; $('#gradePanel').innerHTML=h; return; }
+ if(achieved===null){
+  h+=`<div class="hint d"><b>⚠ 未达到任何等级标准 → 触发 OOS</b><br>不满足最低等级「合格品」要求，提交后系统将自动创建 OOS 记录并进入调查流程。</div>`;
+  const worst=detail[GRADES.length-1];
+  if(worst.fails.length)h+=`<table class="dl">${worst.fails.map(f=>`<tr><td>${f.name}</td><td><b style="color:#b3261e">${f.val}${f.unit}</b> ／ 要求 ${f.spec} ／ 超出 ${f.gap}${f.unit}</td></tr>`).join('')}</table>`;
+  if(worst.missing.length)h+=`<div style="font-size:12px;color:#7b8794;margin-top:6px">尚缺结果：${worst.missing.map(m=>m.name).join('、')}</div>`;
+ }else{
+  const ti=GRADES.indexOf(b.targetGrade);
+  const verdict = ai<=ti?'合格':'降级建议';
+  h+=`<div class="hint ${verdict==='合格'?'g':'w'}" style="font-size:13px">
+   系统判定等级：<b style="font-size:15px">${achieved}</b> ｜ 目标等级：${b.targetGrade} ｜
+   <span class="tag ${verdict==='合格'?'t-ok':'t-warn'}">${verdict}</span>
+   ${verdict==='降级建议'?'<br><span style="font-size:12px">未达目标等级但满足更低等级 → <b>按降级处理，不属于 OOS</b>，需 QC&QA 经理审批降级。</span>':''}</div>`;
+  if(up&&(up.fails.length||up.missing.length)){
+   h+=`<div style="font-size:12px;color:#4a5768;margin-bottom:5px">距离升级为 <b>${up.grade}</b> 的卡级项：</div><table class="dl">`;
+   up.fails.forEach(f=>h+=`<tr><td>${f.name}</td><td><b>${f.val}${f.unit}</b> ／ ${up.grade}要求 ${f.spec} ／ <span style="color:#b3261e">差 ${f.gap}${f.unit}</span></td></tr>`);
+   up.missing.forEach(m=>h+=`<tr><td>${m.name}</td><td style="color:#7b8794">${m.why}（勾选并检测后方可判为 ${up.grade}）</td></tr>`);
+   h+='</table>';
+  }else if(achieved===GRADES[0]){ h+='<div class="hint g">已达到最高等级「电子级」。</div>'; }
+ }
+ $('#gradePanel').innerHTML=h;
+}
+function renderTatPanel(){
+ if(!ENTRY||!$('#tatPanel'))return;
+ const b=BATCHES.find(x=>x.code===ENTRY.code), t=tatOf(b);
+ const done=t.items.filter(p=>ENTRY.vals[p.code]!==undefined&&ENTRY.vals[p.code]!=='');
+ const rest=t.items.filter(p=>!done.includes(p));
+ const remain=rest.length?Math.max.apply(null,rest.map(p=>p.dur)):0;
+ $('#tatPanel').innerHTML=`<div class="kv" style="margin-bottom:10px">
+  <span class="k">已勾选项目</span><span class="v">${t.items.length} 项</span>
+  <span class="k">并行关键路径</span><span class="v">${t.parallel} h（${t.bottleneck.name}）</span>
+  <span class="k">串行合计工时</span><span class="v">${t.serial} h</span>
+  <span class="k">已完成</span><span class="v">${done.length} 项</span>
+  <span class="k">剩余预计</span><span class="v">${remain.toFixed(1)} h</span></div>
+  ${barChart({h:170,dg:1,data:t.items.map(p=>({x:p.name.slice(0,3),y:p.dur,lab:p.dur+'h',
+    c:ENTRY.vals[p.code]!==undefined&&ENTRY.vals[p.code]!==''?'#2f7d4f':'#c3ccd8',
+    tip:p.name+'\n标准时长 '+p.dur+' h\n'+(ENTRY.vals[p.code]!==undefined?'已完成':'待检测')}))})}
+  <div style="font-size:11.5px;color:#7b8794">绿色 = 已录入结果 ｜ 灰色 = 待检测</div>`;
+}
+function saveDraft(){
+ const b=BATCHES.find(x=>x.code===ENTRY.code);
+ persist(b,false);
+ addAudit({time:now(),user:ME.name,role:ME.role,act:'保存草稿',target:b.code,old:'草稿',neu:'草稿',reason:'草稿修订（可修改，进审计日志）'});
+ toast('草稿已保存，尚未提交审核','ok');
+}
+function persist(b,report){
+ PARAMS.forEach(p=>{
+  if(!b.plan[p.code])return;
+  const v=ENTRY.vals[p.code]; if(v===undefined||v==='')return;
+  let r=RESULTS.find(x=>x.batch===b.code&&x.code===p.code&&x.round===1);
+  if(r){ r.raw=v; r.note=ENTRY.notes[p.code]||r.note; }
+  else{ SEQ.res++; RESULTS.push({id:'R'+pad(SEQ.res,6),batch:b.code,code:p.code,raw:v,round:1,type:'首检',
+    reportable:true,analyst:ME.name,date:now().slice(0,10),time:now().slice(11),instr:p.instr,method:p.method,
+    note:ENTRY.notes[p.code]||'',dur:p.dur,oos:null}); }
+ });
+}
+function submitEntry(){
+ const b=BATCHES.find(x=>x.code===ENTRY.code);
+ const need=PARAMS.filter(p=>b.plan[p.code]);
+ const miss=need.filter(p=>ENTRY.vals[p.code]===undefined||ENTRY.vals[p.code]==='');
+ if(miss.length){ toast('尚有 '+miss.length+' 项必检项目未录入：'+miss.map(p=>p.name).join('、'),'bad'); return; }
+ persist(b,true);
+ const e=evaluateGrade(b.code);
+ let warnHtml=`提交后检测结果将被<b>锁定</b>，您将不能直接修改。如需更正须提交「申请更正」由主任或经理处理。`;
+ let extra=`<div style="margin-top:12px" class="hint ${e.verdict==='合格'?'g':e.verdict==='OOS'?'d':'w'}">
+   系统自动判级：<b>${e.achieved||'未达任何等级'}</b> ｜ 目标 ${b.targetGrade} ｜ 结论 <b>${e.verdict}</b>
+   ${e.verdict==='OOS'?'<br>提交后将自动创建 OOS 记录并通知化验室主任启动调查。':''}
+   ${e.verdict==='降级建议'?'<br>不属于 OOS，将按降级流程由 QC&QA 经理审批。':''}</div>`;
+ signOff({warn:warnHtml,level:e.verdict==='OOS'?'d':'',meaning:'本人确认以上检测结果由本人检测并录入，数据真实完整',
+  target:b.code+' / '+b.sampleNo, extra,
+  ok:()=>{
+   b.status = e.verdict==='OOS' ? 'OOS' : '待审核';
+   b.subBy=ME.name; b.subAt=now();
+   addAudit({time:now(),user:ME.name,role:ME.role,act:'提交审核',target:b.code,old:'草稿',neu:b.status,reason:'',sign:'PIN电子签名'});
+   if(e.verdict==='OOS') createOOS(b,e);
+   NOTIFS.unshift({t:now(),type:e.verdict==='OOS'?'OOS':'待审核',lv:e.verdict==='OOS'?'bad':'info',
+    msg:`批次 ${b.code} ${e.verdict==='OOS'?'触发 OOS，等待调查':'已提交，等待审核'}`,to:['化验室主任','QC&QA经理'],go:[e.verdict==='OOS'?'oos.list':'review.pending',null]});
+   toast('已提交审核，数据已锁定','ok');
+   renderShell(); go('batch',b.code);
+  }});
+}
+function createOOS(b,e){
+ const worst=e.detail[GRADES.length-1];
+ const f=worst.fails[0]; if(!f)return;
+ SEQ.oos++;
+ const o={no:'OOS-DCDA-2026-'+pad(SEQ.oos,3),batch:b.code,sample:b.sampleNo,product:b.product,
+  code:f.code,paramName:f.name,spec:f.spec+'（合格品，最低标准）',orig:f.val,unit:f.unit,
+  analyst:ME.name,found:now(),status:'待调查',owner:'李建国',cause:'',phase:'发现',decision:'',decidedBy:'',decidedAt:'',
+  steps:[{t:now(),by:'系统',act:'系统自动触发 OOS',note:`${f.name} 检测值 ${f.val}${f.unit} 超出最低标准 ${f.spec}`}],retest:null};
+ OOSL.push(o);
+ addAudit({time:now(),user:'系统',role:'系统',act:'触发OOS',target:b.code+' / '+f.name,old:'—',neu:o.no,reason:'超出合格品最低标准'});
+}
+function applyCorrect(code){
+ modal({title:'申请数据更正',body:`<div class="hint w">已提交的检测结果不可由化验员直接修改。请填写更正申请，由化验室主任或 QC&QA 经理审批处理。原始值将<b>永久保留</b>。</div>
+  <div class="fld"><label>需更正的检验项目</label><select class="res" style="width:100%">${PARAMS.map(p=>`<option>${p.name}</option>`).join('')}</select></div>
+  <div class="fld"><label>更正原因（必填）</label><textarea id="corReason" style="width:100%;height:70px;padding:8px;border:1px solid #dfe3e9;border-radius:3px" placeholder="例：滴定读数抄录有误，经复核原始记录确认"></textarea></div>`,
+  footer:`<button class="btn" onclick="closeModal()">取消</button><button class="btn pri" onclick="submitCorrect('${code}')">提交申请</button>`});
+}
+function submitCorrect(code){
+ const r=$('#corReason').value.trim();
+ if(!r){toast('请填写更正原因','bad');return;}
+ addAudit({time:now(),user:ME.name,role:ME.role,act:'申请更正',target:code,old:'—',neu:'待主任处理',reason:r});
+ NOTIFS.unshift({t:now(),type:'待审核',lv:'warn',msg:`${ME.name} 对 ${code} 提交了数据更正申请`,to:['化验室主任','QC&QA经理'],go:['review.pending',null]});
+ closeModal(); toast('更正申请已提交，等待主任处理','ok');
+}
+/* ============================================================
+   视图 2：批次详情 / 审核中心 / 批次放行 / OOS 管理
+   ============================================================ */
+let BTAB='info';
+function vBatch(code){
+ const b=BATCHES.find(x=>x.code===code); if(!b)return '<div class="empty">批次不存在</div>';
+ const e=evaluateGrade(b.code);
+ pageTitle('批次详情',`<span style="color:#7b8794">${b.code} · ${b.product} · ${b.status}</span>`);
+ const steps=['取样登记','检验中','待审核','待放行','已放行'];
+ const si={'检验中':1,'已退回':1,'待审核':2,'OOS':2,'复检中':2,'待放行':3,'已放行':4,'不合格':4}[b.status]??1;
+ let h=`<div class="card"><div class="infobar">
+  ${ib('产品',b.product)}${ib('生产批号',b.code)}${ib('样品编号',b.sampleNo)}${ib('目标等级',b.targetGrade)}
+  ${ib('系统判级',e.achieved||'未达标')}${ib('生产日期',b.prodDate)}${ib('车间/线',b.workshop+' '+b.line)}
+  ${ib('班次/班组',b.shift+'班 '+b.team)}${ib('数量',b.qty+' 吨')}${ib('化验员',b.analyst)}
+  ${ib('规格版本',b.specver)}${ib('当前状态',b.status)}</div>
+  <div class="bd"><div class="stepper">${steps.map((s,i)=>`<div class="sp ${i<si?'done':i===si?'on':''}"><i></i>${s}</div>`).join('')}</div>
+  ${e.verdict==='OOS'?'<div class="hint d">该批次存在 OOS，未达最低等级标准，已进入调查流程。</div>':
+    e.verdict==='降级建议'?`<div class="hint w">系统判级 <b>${e.achieved}</b> 低于目标等级 <b>${b.targetGrade}</b> → <b>降级建议</b>（非 OOS）。需 QC&QA 经理审批降级后方可放行。</div>`:
+    `<div class="hint g">系统判级 <b>${e.achieved||'—'}</b>，符合目标等级 ${b.targetGrade}。</div>`}
+  </div></div>`;
+ const tabs=[['info','基本信息'],['res','检测结果'],['grade','定级分析'],['rev','审核记录'],['oos','OOS'],['coa','COA'],['audit','审计追踪'],['cust','客户适配']];
+ h+=`<div class="card"><div class="tabs">${tabs.map(t=>`<div class="tab ${BTAB===t[0]?'on':''}" onclick="BTAB='${t[0]}';render()">${t[1]}</div>`).join('')}</div>
+  <div class="bd" id="btab">${batchTab(b,e)}</div></div>`;
+ // 操作栏
+ let act='';
+ if(b.status==='检验中'||b.status==='已退回') act=`<button class="btn pri" onclick="go('test.entry','${b.code}')">录入检测结果</button>`;
+ if(b.status==='待审核'&&can(ME,'review')) act=`<button class="btn" onclick="doReject('${b.code}')">退回修改</button>
+   <button class="btn" onclick="doRetest('${b.code}')">要求复检</button>
+   <button class="btn dgr" onclick="startOOS('${b.code}')">启动 OOS</button>
+   <button class="btn ok" onclick="doReview('${b.code}')">审核通过</button>`;
+ if(b.status==='待放行'&&can(ME,'release')) act=`<button class="btn" onclick="doRefuse('${b.code}')">拒绝放行</button>
+   <button class="btn" onclick="doRetest('${b.code}')">要求复检</button>
+   <button class="btn ok" onclick="doRelease('${b.code}')">批准放行</button>`;
+ if(b.status==='已放行') act=`<button class="btn pri" onclick="go('coa.view','${(COAS.find(c=>c.batch===b.code)||{}).no||''}')">查看 COA</button>`;
+ if(can(ME,'correct')&&['待审核','待放行','已放行'].includes(b.status)) act+=`<button class="btn" onclick="correctData('${b.code}')">更正数据</button>`;
+ if(act)h+=`<div style="display:flex;gap:8px;justify-content:flex-end;margin-bottom:26px">${act}</div>`;
+ return h;
+}
+function batchTab(b,e){
+ if(BTAB==='info')return `<div class="grid g3">
+  <div><h5 style="font-size:12px;color:#7b8794;margin-bottom:6px">批次信息</h5><table class="dl">
+   <tr><td>生产批号</td><td class="mono">${b.code}</td></tr><tr><td>产品</td><td>${b.product} (${b.productEn})</td></tr>
+   <tr><td>目标等级</td><td>${gradeTag(b.targetGrade)}</td></tr><tr><td>生产日期</td><td class="mono">${b.prodDate}</td></tr>
+   <tr><td>车间 / 线别</td><td>${b.workshop} / ${b.line}</td></tr><tr><td>班次 / 班组</td><td>${b.shift}班 / ${b.team}</td></tr>
+   <tr><td>数量</td><td>${b.qty} 吨</td></tr><tr><td>分号数量</td><td>${b.subLots} 个</td></tr></table></div>
+  <div><h5 style="font-size:12px;color:#7b8794;margin-bottom:6px">取样与留样</h5><table class="dl">
+   <tr><td>样品编号</td><td class="mono">${b.sampleNo}</td></tr><tr><td>取样日期</td><td class="mono">${b.sampleDate}</td></tr>
+   <tr><td>取样时间</td><td class="mono">${b.sampleTime}</td></tr><tr><td>取样点</td><td>${b.samplePoint}</td></tr>
+   <tr><td>取样人</td><td>${b.sampler}</td></tr><tr><td>样品数量</td><td>${b.sampleQty}</td></tr>
+   <tr><td>留样量 / 货位</td><td>${b.retainQty} / ${b.retainPos}</td></tr><tr><td>留存期限</td><td>24 个月</td></tr></table></div>
+  <div><h5 style="font-size:12px;color:#7b8794;margin-bottom:6px">追溯与流转</h5><table class="dl">
+   <tr><td>原料批号</td><td class="mono">${b.material}</td></tr><tr><td>中间品批号</td><td class="mono">${b.inter}</td></tr>
+   <tr><td>规格版本</td><td class="mono">${b.specver}</td></tr><tr><td>化验员</td><td>${b.analyst}</td></tr>
+   <tr><td>提交</td><td>${b.subBy||'—'} ${b.subAt||''}</td></tr><tr><td>审核</td><td>${b.revBy||'—'} ${b.revAt||''}</td></tr>
+   <tr><td>放行</td><td>${b.relBy||'—'} ${b.relAt||''}</td></tr><tr><td>记录表单</td><td class="mono">${FORMNO}</td></tr></table></div></div>`;
+ if(BTAB==='res')return resTable(b,e);
+ if(BTAB==='grade')return gradeAnalysis(b,e);
+ if(BTAB==='rev'){
+  const logs=AUDIT.filter(a=>a.target.includes(b.code)&&['提交审核','审核通过','退回修改','重新提交','批准放行','拒绝放行','数据更正','要求复检'].includes(a.act));
+  return logs.length?`<table class="tb"><thead><tr><th>时间</th><th>用户</th><th>角色</th><th>动作</th><th>状态变化</th><th>说明</th><th>电子签名</th></tr></thead><tbody>
+   ${logs.map(a=>`<tr><td class="mono">${a.time}</td><td>${a.user}</td><td>${a.role}</td><td><b>${a.act}</b></td>
+    <td class="mono">${a.old} → ${a.neu}</td><td>${a.reason||'—'}</td><td>${a.sign?'<span class="tag t-ok">已签名</span>':'—'}</td></tr>`).join('')}</tbody></table>`
+   :'<div class="empty">暂无审核记录</div>';}
+ if(BTAB==='oos'){
+  const os=OOSL.filter(o=>o.batch===b.code);
+  return os.length?os.map(o=>oosCard(o)).join(''):'<div class="empty">该批次无 OOS 记录</div>';}
+ if(BTAB==='coa'){
+  const cs=COAS.filter(c=>c.batch===b.code);
+  return cs.length?`<table class="tb"><thead><tr><th>COA 编号</th><th>产品等级</th><th>模板</th><th>签发时间</th><th>批准人</th><th>复验日期</th><th>版本</th><th>操作</th></tr></thead><tbody>
+   ${cs.map(c=>`<tr><td class="mono">${c.no}</td><td>${gradeTag(c.grade)}</td><td>${c.tpl}</td><td class="mono">${c.issued}</td>
+    <td>${c.by}</td><td class="mono">${c.retest}</td><td>${c.ver}</td>
+    <td><button class="btn sm pri" onclick="go('coa.view','${c.no}')">查看</button></td></tr>`).join('')}</tbody></table>`
+   :'<div class="empty">该批次尚未生成 COA（放行后自动生成）</div>';}
+ if(BTAB==='audit'){
+  const logs=AUDIT.filter(a=>a.target.includes(b.code));
+  return `<table class="tb zebra"><thead><tr><th>时间</th><th>用户</th><th>角色</th><th>操作</th><th>对象</th><th>原值</th><th>新值</th><th>原因</th><th>IP</th><th>设备</th></tr></thead><tbody>
+   ${logs.map(a=>`<tr><td class="mono" style="font-size:11.5px">${a.time}</td><td>${a.user}</td><td>${a.role}</td><td>${a.act}</td>
+    <td class="mono" style="font-size:11.5px">${a.target}</td><td class="mono">${a.old}</td><td class="mono">${a.neu}</td>
+    <td style="font-size:11.5px">${a.reason||'—'}</td><td class="mono" style="font-size:11px">${a.ip}</td><td style="font-size:11px">${a.dev}</td></tr>`).join('')}</tbody></table>
+   <div class="hint" style="margin-top:10px">审计追踪为只读记录，任何角色（含 QC&QA 经理）均不可修改或删除。</div>`;}
+ if(BTAB==='cust'){
+  return `<div class="hint">同一批次可同时比对多个客户的专用规格，判断可供货范围。</div>
+  <table class="tb"><thead><tr><th>客户</th><th>要求等级</th><th>规格版本</th><th>比对结果</th><th>不符合项</th><th>操作</th></tr></thead><tbody>
+  ${CUSTOMERS.map(c=>{const m=custMatch(b.code,c); const bad=m.rows.filter(r=>r.st!=='符合');
+   return `<tr><td><b>${c.name}</b></td><td>${gradeTag(c.grade)}</td><td class="mono">${c.specver}</td>
+    <td>${m.ok?'<span class="tag t-ok">符合</span>':'<span class="tag t-bad">不符合</span>'}</td>
+    <td style="font-size:11.5px">${bad.length?bad.map(r=>`${r.name} ${r.val===null?'（缺项）':r.val+r.unit} / 要求 ${r.lim}`).join('；'):'—'}</td>
+    <td><button class="btn sm" onclick="custDetail('${b.code}','${c.id}')">明细</button></td></tr>`;}).join('')}</tbody></table>`;}
+ return '';
+}
+function resTable(b,e){
+ const rs=resultsOf(b.code);
+ const g=b.targetGrade;
+ let h=`<div class="legend"><span>规格依据：<b>${b.specver}</b>（目标等级 ${g}）</span><span>判定方法：GB/T 8170 修约值比较法</span></div>
+ <table class="tb zebra"><thead><tr><th>序</th><th>检验项目</th><th>检测方法</th><th>仪器</th><th>规格要求</th>
+  <th class="num">检测结果</th><th>单位</th><th class="num">修约值</th><th>判定</th><th>轮次</th><th>检验人</th><th>日期</th><th>报告值</th></tr></thead><tbody>`;
+ PARAMS.filter(p=>b.plan[p.code]).forEach(p=>{
+  const rows=rs.filter(r=>r.code===p.code).sort((a,c)=>a.round-c.round);
+  rows.forEach((r,k)=>{
+   const j=judge(p.code,r.raw,g);
+   h+=`<tr style="${r.round>1?'background:#fffdf5':''}"><td class="mono">${k?'':p.no}</td>
+    <td>${k?'<span style="color:#7b8794">↳ 同项目</span>':'<b>'+p.name+'</b>'}</td>
+    <td style="font-size:11.5px">${p.method}</td><td class="mono" style="font-size:11.5px">${r.instr}</td>
+    <td class="mono">${specText(p.code,g)}</td>
+    <td class="num"><b>${p.dir==='text'?r.raw:Number(r.raw).toFixed(p.dgShow)}</b></td><td>${p.unit||'—'}</td>
+    <td class="num">${j.rv!==undefined&&p.dir!=='text'?j.rv.toFixed(p.dg):'—'}</td>
+    <td>${judgeTag(j)}</td>
+    <td>${r.round===1?'<span class="tag t-mute">第1轮·首检</span>':'<span class="tag t-warn">第'+r.round+'轮·'+r.type+'</span>'}</td>
+    <td>${r.analyst}</td><td class="mono">${r.date}</td>
+    <td>${r.reportable?'<span class="tag t-ok">报告值</span>':'<span class="tag t-mute">保留</span>'}</td></tr>`;});
+ });
+ h+='</tbody></table>';
+ const multi=PARAMS.filter(p=>rs.filter(r=>r.code===p.code).length>1);
+ if(multi.length)h+=`<div class="hint w" style="margin-top:10px"><b>数据完整性说明：</b>该批次 ${multi.map(p=>p.name).join('、')} 存在多轮检测。
+  首检原始值<b>永久保留且不可删除</b>，复检值不覆盖首检值，仅"报告值"标记随 OOS 调查结论转移。</div>`;
+ return h;
+}
+function gradeAnalysis(b,e){
+ let h=`<div class="gradebar" style="margin-bottom:14px">${GRADES.map((g,i)=>{
+  const d=e.detail[i];
+  return `<div class="${e.achieved===g?'cur':d.ok?'pass':'fail'}">${g}<div style="font-size:9.5px;margin-top:2px">${d.ok?'✓ 满足':(d.missing.length?'缺 '+d.missing.length+' 项':'✕ '+d.fails.length+' 项不符')}</div></div>`;}).join('')}</div>`;
+ h+=`<div class="grid g2"><div><div class="hint ${e.verdict==='合格'?'g':e.verdict==='OOS'?'d':'w'}">
+   <b>判定结论：${e.verdict}</b><br>系统判定等级 <b>${e.achieved||'未达任何等级'}</b>，目标等级 ${e.target}。
+   ${e.verdict==='降级建议'?'<br>说明：本批未达目标等级，但满足更低等级要求，按<b>降级</b>处理，<b>不属于 OOS</b>。':''}
+   ${e.verdict==='OOS'?'<br>说明：未满足最低等级「合格品」，判定为 <b>真 OOS</b>，须进入调查流程。':''}</div>`;
+ if(e.blocker){
+  h+=`<h5 style="font-size:12px;color:#7b8794;margin:10px 0 6px">卡级项分析 —— 距离 ${e.blocker.grade} 还差：</h5><table class="tb">
+   <thead><tr><th>检验项目</th><th class="num">实测</th><th>${e.blocker.grade} 要求</th><th class="num">差距</th><th>说明</th></tr></thead><tbody>
+   ${e.blocker.fails.map(f=>`<tr><td><b>${f.name}</b></td><td class="num">${f.val} ${f.unit}</td><td class="mono">${f.spec}</td>
+     <td class="num" style="color:#b3261e"><b>${f.gap} ${f.unit}</b></td>
+     <td style="font-size:11.5px">${P(f.code).dir==='le'?'需<b>降低</b>':P(f.code).dir==='ge'?'需<b>提高</b>':'需调整至区间内'} ${f.gap}${f.unit} 即可升级为 ${e.blocker.grade}</td></tr>`).join('')}
+   ${e.blocker.missing.map(m=>`<tr><td><b>${m.name}</b></td><td class="num">—</td><td>—</td><td class="num">—</td><td style="font-size:11.5px;color:#a76a00">${m.why}，需勾选并检测后方可判定该等级</td></tr>`).join('')}
+   </tbody></table>`;
+ }
+ h+='</div><div>';
+ h+=`<h5 style="font-size:12px;color:#7b8794;margin-bottom:6px">逐等级比对明细</h5><table class="tb"><thead><tr><th>等级</th><th>结论</th><th>不符合项</th><th>缺项</th></tr></thead><tbody>
+  ${e.detail.map(d=>`<tr><td>${gradeTag(d.grade)}</td><td>${d.ok?'<span class="tag t-ok">满足</span>':'<span class="tag t-bad">不满足</span>'}</td>
+   <td style="font-size:11.5px">${d.fails.length?d.fails.map(f=>`${f.name} ${f.val}${f.unit}(要求${f.spec})`).join('；'):'—'}</td>
+   <td style="font-size:11.5px">${d.missing.length?d.missing.map(m=>m.name).join('、'):'—'}</td></tr>`).join('')}</tbody></table></div></div>`;
+ return h;
+}
+function custDetail(batch,cid){
+ const c=CUSTOMERS.find(x=>x.id===cid), m=custMatch(batch,c);
+ modal({title:'客户适配明细 — '+c.name,size:'lg',
+  body:`<div class="kv" style="margin-bottom:12px"><span class="k">客户</span><span class="v">${c.name}</span>
+   <span class="k">要求等级</span><span class="v">${c.grade}</span><span class="k">客户规格版本</span><span class="v">${c.specver}</span>
+   <span class="k">批号</span><span class="v">${batch}</span></div>
+   <table class="tb"><thead><tr><th>检验项目</th><th>客户要求</th><th class="num">本批实测</th><th>单位</th><th>结果</th></tr></thead><tbody>
+   ${m.rows.map(r=>`<tr><td>${r.name}</td><td class="mono">${r.lim}</td><td class="num">${r.val===null?'—':r.val}</td><td>${r.unit}</td>
+    <td>${r.st==='符合'?'<span class="tag t-ok">符合</span>':r.st==='缺项'?'<span class="tag t-warn">缺项</span>':'<span class="tag t-bad">不符合</span>'}</td></tr>`).join('')}</tbody></table>
+   <div class="hint ${m.ok?'g':'d'}" style="margin-top:12px">综合结论：本批次 <b>${m.ok?'符合':'不符合'}</b> ${c.name} 的专用规格要求。</div>`});
+}
+
+/* -------------------- 审核中心 -------------------- */
+function vReview(kind){
+ const title={pending:'待审核',done:'已审核',reject:'退回记录'}[kind];
+ pageTitle('审核中心 · '+title);
+ if(kind==='reject'){
+  const logs=AUDIT.filter(a=>a.act==='退回修改');
+  return `<div class="card"><h4>退回记录（${logs.length}）</h4><div class="bd np">
+   <table class="tb"><thead><tr><th>时间</th><th>退回人</th><th>批号</th><th>状态变化</th><th>退回原因</th></tr></thead><tbody>
+   ${logs.map(a=>`<tr><td class="mono">${a.time}</td><td>${a.user}</td><td class="mono">${a.target}</td>
+    <td class="mono">${a.old} → ${a.neu}</td><td>${a.reason}</td></tr>`).join('')}</tbody></table></div></div>`;}
+ const list=kind==='pending'?BATCHES.filter(b=>b.status==='待审核'):BATCHES.filter(b=>b.revAt);
+ const today=BATCHES.filter(b=>b.revAt&&b.revAt.slice(0,10)===now().slice(0,10)).length;
+ let h=`<div class="grid g4" style="margin-bottom:12px">
+  ${kpi('待审核',BATCHES.filter(b=>b.status==='待审核').length,'个批次','w')}
+  ${kpi('今日已审核',today,'个批次','g')}
+  ${kpi('退回',AUDIT.filter(a=>a.act==='退回修改').length,'次','')}
+  ${kpi('异常批次',BATCHES.filter(b=>{const e=evaluateGrade(b.code);return e.verdict!=='合格';}).length,'降级建议 + OOS','d')}</div>`;
+ if(!can(ME,'review'))h+='<div class="hint w">您的角色「'+ME.role+'」没有审核权限，以下为只读视图。</div>';
+ h+=`<div class="card"><h4>${title}列表（${list.length}）</h4><div class="tbwrap"><table class="tb zebra"><thead><tr>
+  <th>批号</th><th>样品号</th><th>产品</th><th>目标等级</th><th>系统判级</th><th>化验员</th><th>提交时间</th><th>检测结论</th><th>异常项目</th><th>状态</th><th>操作</th></tr></thead><tbody>
+  ${list.map(b=>{const e=evaluateGrade(b.code);
+   const abn=e.blocker&&e.blocker.fails.length?e.blocker.fails.map(f=>f.name).join('、'):(e.warns.length?e.warns.map(w=>w.name).join('、')+'（预警）':'—');
+   return `<tr class="clk" onclick="go('batch','${b.code}')"><td class="mono">${b.code}</td><td class="mono">${b.sampleNo}</td>
+   <td>${b.product}</td><td>${gradeTag(b.targetGrade)}</td><td>${gradeTag(e.achieved)}</td><td>${b.analyst}</td>
+   <td class="mono" style="font-size:11.5px">${b.subAt||'—'}</td>
+   <td><span class="tag ${e.verdict==='合格'?'t-ok':e.verdict==='OOS'?'t-bad':'t-warn'}">${e.verdict}</span></td>
+   <td style="font-size:11.5px">${abn}</td><td>${stTag(b.status)}</td>
+   <td onclick="event.stopPropagation()">${b.status==='待审核'&&can(ME,'review')
+     ?`<button class="btn sm ok" onclick="doReview('${b.code}')">审核</button> <button class="btn sm" onclick="doReject('${b.code}')">退回</button>`
+     :`<button class="btn sm" onclick="go('batch','${b.code}')">查看</button>`}</td></tr>`;}).join('')}
+ </tbody></table></div></div>`;
+ return h;
+}
+function doReview(code){
+ const b=BATCHES.find(x=>x.code===code), e=evaluateGrade(code);
+ if(b.subBy===ME.name){ toast('不可审核本人录入的数据（审核人 ≠ 录入人）','bad'); return; }
+ signOff({warn:'审核通过后批次将进入<b>待放行</b>状态，由 QC&QA 经理做最终放行决定。',
+  meaning:'本人已复核全部检测结果、规格判定与原始记录，确认数据准确完整',
+  target:b.code+' / '+b.sampleNo,
+  extra:`<div class="hint ${e.verdict==='合格'?'g':'w'}" style="margin-top:10px">系统判级 <b>${e.achieved}</b> ｜ 目标 ${b.targetGrade} ｜ 结论 <b>${e.verdict}</b></div>`,
+  ok:()=>{ b.status='待放行'; b.revBy=ME.name; b.revAt=now();
+   addAudit({time:now(),user:ME.name,role:ME.role,act:'审核通过',target:b.code,old:'待审核',neu:'待放行',reason:'',sign:'PIN电子签名'});
+   NOTIFS.unshift({t:now(),type:'待放行',lv:'warn',msg:`批次 ${b.code} 已审核通过，等待最终放行`,to:['QC&QA经理'],go:['release.pending',null]});
+   toast('审核通过，已提交至 QC&QA 经理放行','ok'); renderShell(); render(); }});
+}
+function doReject(code){
+ modal({title:'退回修改',body:`<div class="hint w">退回后批次返回化验员处，可重新录入并再次提交。退回原因将永久记入审计追踪。</div>
+  <div class="fld"><label>退回原因（必填）</label><textarea id="rjR" style="width:100%;height:80px;padding:8px;border:1px solid #dfe3e9;border-radius:3px" placeholder="例：钙含量与平行样偏差过大，要求复测"></textarea></div>`,
+  footer:`<button class="btn" onclick="closeModal()">取消</button><button class="btn dgr" onclick="confirmReject('${code}')">确认退回</button>`});
+}
+function confirmReject(code){
+ const r=$('#rjR').value.trim(); if(!r){toast('请填写退回原因','bad');return;}
+ const b=BATCHES.find(x=>x.code===code); b.status='已退回';
+ addAudit({time:now(),user:ME.name,role:ME.role,act:'退回修改',target:code,old:'待审核',neu:'已退回',reason:r});
+ NOTIFS.unshift({t:now(),type:'待审核',lv:'warn',msg:`批次 ${code} 被退回：${r}`,to:['化验员'],go:['test.my',null]});
+ closeModal(); toast('已退回化验员','ok'); renderShell(); render();
+}
+function doRetest(code){
+ modal({title:'要求复检',body:`<div class="hint">复检结果将作为<b>新一轮</b>记录保存，<b>不会覆盖</b>首检原始值。</div>
+  <div class="fld"><label>复检项目</label><select class="res" id="rtP" style="width:100%">${PARAMS.map(p=>`<option value="${p.code}">${p.name}</option>`).join('')}</select></div>
+  <div class="fld"><label>复检原因</label><textarea id="rtR" style="width:100%;height:60px;padding:8px;border:1px solid #dfe3e9;border-radius:3px">结果接近规格限，要求复检确认</textarea></div>`,
+  footer:`<button class="btn" onclick="closeModal()">取消</button><button class="btn pri" onclick="confirmRetest('${code}')">批准复检</button>`});
+}
+function confirmRetest(code){
+ const p=$('#rtP').value, r=$('#rtR').value;
+ const b=BATCHES.find(x=>x.code===code); b.status='复检中';
+ addAudit({time:now(),user:ME.name,role:ME.role,act:'要求复检',target:code+' / '+P(p).name,old:'—',neu:'复检中',reason:r,sign:'PIN电子签名'});
+ closeModal(); toast('已批准复检，任务已下达','ok'); renderShell(); render();
+}
+function correctData(code){
+ const b=BATCHES.find(x=>x.code===code);
+ const items=PARAMS.filter(p=>b.plan[p.code]);
+ modal({title:'更正已提交数据',size:'lg',
+  body:`<div class="hint w">更正操作将<b>永久保留原始值</b>，系统同时记录原值、新值、修改人、时间与原因。已提交数据不可删除。</div>
+  <div class="grid g2" style="gap:12px">
+   <div class="fld"><label>检验项目</label><select class="res" id="cdP" style="width:100%" onchange="cdShow('${code}')">
+    ${items.map(p=>`<option value="${p.code}">${p.name}</option>`).join('')}</select></div>
+   <div class="fld"><label>新数值</label><input class="res" id="cdV" style="width:100%" placeholder="输入更正后的数值"></div></div>
+  <div id="cdCur" style="margin-bottom:12px"></div>
+  <div class="fld"><label>更正原因（必填，将永久记录）</label><textarea id="cdR" style="width:100%;height:70px;padding:8px;border:1px solid #dfe3e9;border-radius:3px" placeholder="例：录入错误 — 滴定读数抄录有误，经复核原始记录更正"></textarea></div>`,
+  footer:`<button class="btn" onclick="closeModal()">取消</button><button class="btn pri" onclick="confirmCorrect('${code}')">提交更正</button>`,
+  onOpen:()=>cdShow(code)});
+}
+function cdShow(code){
+ const p=$('#cdP').value, r=RESULTS.find(x=>x.batch===code&&x.code===p&&x.reportable);
+ $('#cdCur').innerHTML=`<div class="sigbox">当前报告值：<b>${r?r.raw:'—'} ${P(p).unit}</b>（第 ${r?r.round:1} 轮 · ${r?r.analyst:''} · ${r?r.date:''}）</div>`;
+}
+function confirmCorrect(code){
+ const p=$('#cdP').value, v=$('#cdV').value.trim(), r=$('#cdR').value.trim();
+ if(v===''||isNaN(Number(v))){toast('请输入有效数值','bad');return;}
+ if(!r){toast('请填写更正原因','bad');return;}
+ const rec=RESULTS.find(x=>x.batch===code&&x.code===p&&x.reportable);
+ const old=rec?rec.raw:null;
+ closeModal();
+ signOff({warn:'更正正式数据属于关键操作，须电子签名。原始值将永久保留。',meaning:'本人确认此次数据更正真实、必要，并对更正内容负责',
+  target:code+' / '+P(p).name,
+  extra:`<div class="diffbox" style="margin-top:12px"><div class="b old"><div class="lb">原始值（永久保留）</div><div class="vv">${old}</div></div>
+   <div style="font-size:18px;color:#7b8794">→</div><div class="b new"><div class="lb">更正后</div><div class="vv">${v}</div></div></div>`,
+  ok:()=>{
+   if(rec){ rec.reportable=false; }
+   SEQ.res++;
+   RESULTS.push({id:'R'+pad(SEQ.res,6),batch:code,code:p,raw:Number(v),round:(rec?rec.round:0)+1,type:'更正',
+    reportable:true,analyst:ME.name,date:now().slice(0,10),time:now().slice(11),instr:P(p).instr,method:P(p).method,note:r,dur:P(p).dur,oos:null});
+   addAudit({time:now(),user:ME.name,role:ME.role,act:'数据更正',target:code+' / '+P(p).name,old:String(old),neu:v,reason:r,sign:'PIN电子签名'});
+   toast('数据已更正，原始值已永久保留','ok'); render();
+  }});
+}
+
+/* -------------------- 批次放行 -------------------- */
+function vRelease(kind){
+ const title={pending:'待放行',done:'已放行',bad:'不合格批次'}[kind];
+ pageTitle('批次放行 · '+title);
+ let list;
+ if(kind==='pending')list=BATCHES.filter(b=>b.status==='待放行');
+ else if(kind==='done')list=BATCHES.filter(b=>b.status==='已放行');
+ else list=BATCHES.filter(b=>['OOS','不合格'].includes(b.status));
+ let h=`<div class="grid g4" style="margin-bottom:12px">
+  ${kpi('待放行',BATCHES.filter(b=>b.status==='待放行').length,'需经理决定','w')}
+  ${kpi('已放行',BATCHES.filter(b=>b.status==='已放行').length,'批次','g')}
+  ${kpi('降级建议',BATCHES.filter(b=>evaluateGrade(b.code).verdict==='降级建议').length,'需降级审批','w')}
+  ${kpi('OOS / 不合格',BATCHES.filter(b=>['OOS','不合格'].includes(b.status)).length,'批次','d')}</div>`;
+ if(kind==='pending'&&!can(ME,'release'))h+='<div class="hint w">仅 QC&QA 经理拥有最终放行权限。您的角色「'+ME.role+'」为只读。</div>';
+ h+=`<div class="card"><h4>${title}（${list.length}）<span class="rt"><button class="btn sm" onclick="exportCSV('tb_rel','${title}')">导出 CSV</button></span></h4>
+ <div class="tbwrap"><table class="tb zebra" id="tb_rel"><thead><tr>
+  <th>批号</th><th>产品</th><th>目标等级</th><th>系统判级</th><th>结论</th><th>化验员</th><th>审核人</th><th>放行人</th><th>状态</th><th>操作</th></tr></thead><tbody>
+  ${list.map(b=>{const e=evaluateGrade(b.code);
+   return `<tr class="clk" onclick="go('batch','${b.code}')"><td class="mono">${b.code}</td><td>${b.product}</td>
+   <td>${gradeTag(b.targetGrade)}</td><td>${gradeTag(e.achieved)}</td>
+   <td><span class="tag ${e.verdict==='合格'?'t-ok':e.verdict==='OOS'?'t-bad':'t-warn'}">${e.verdict}</span></td>
+   <td>${b.analyst}</td><td>${b.revBy||'—'}</td><td>${b.relBy||'—'}</td><td>${stTag(b.status)}</td>
+   <td onclick="event.stopPropagation()">${b.status==='待放行'&&can(ME,'release')
+     ?`<button class="btn sm ok" onclick="doRelease('${b.code}')">放行</button> <button class="btn sm" onclick="doRefuse('${b.code}')">拒绝</button>`
+     :`<button class="btn sm" onclick="go('batch','${b.code}')">查看</button>`}</td></tr>`;}).join('')}
+ </tbody></table></div></div>`;
+ return h;
+}
+function doRelease(code){
+ const b=BATCHES.find(x=>x.code===code), e=evaluateGrade(code);
+ if(b.revBy===ME.name){toast('不可放行本人审核的批次（放行人 ≠ 审核人）','bad');return;}
+ if(!e.achieved){toast('该批次未达任何等级标准，不可放行','bad');return;}
+ const down=e.verdict==='降级建议';
+ signOff({warn:`批准放行后：正式质量数据<b>锁定</b> → 自动生成 COA → 销售可查询 → 数据进入统计分析 → 生成审计记录。`,
+  meaning:'本人作为 QC&QA 经理，批准本批次质量放行并对放行决定负责',target:b.code+' / '+b.sampleNo,
+  extra:`<div class="hint ${down?'w':'g'}" style="margin-top:10px">系统判级 <b>${e.achieved}</b> ｜ 目标 ${b.targetGrade}
+   ${down?`<br><b>本次放行同时批准降级：${b.targetGrade} → ${e.achieved}</b>（卡级项：${e.blocker?e.blocker.fails.map(f=>f.name+' '+f.val+f.unit).join('、'):'—'}）`:''}</div>`,
+  ok:()=>{
+   b.status='已放行'; b.relBy=ME.name; b.relAt=now(); b.finalGrade=e.achieved;
+   if(down)addAudit({time:now(),user:ME.name,role:ME.role,act:'批准降级',target:b.code,old:b.targetGrade,neu:e.achieved,reason:'系统判级低于目标等级，经理批准按实际等级放行',sign:'PIN电子签名'});
+   addAudit({time:now(),user:ME.name,role:ME.role,act:'批准放行',target:b.code,old:'待放行',neu:'已放行',reason:'',sign:'PIN电子签名'});
+   SEQ.coa++;
+   const c={no:'COA-DCDA-2026-'+pad(238+SEQ.coa,6),batch:b.code,product:b.product,grade:e.achieved,tpl:'标准COA',
+    issued:now(),by:ME.name,ver:'V1.0',retest:(()=>{const d=new Date(b.prodDate);d.setFullYear(d.getFullYear()+2);return d.toISOString().slice(0,10);})()};
+   COAS.push(c);
+   addAudit({time:now(),user:'系统',role:'系统',act:'生成COA',target:b.code+' / '+c.no,old:'—',neu:c.no,reason:'放行后自动生成'});
+   NOTIFS.unshift({t:now(),type:'COA',lv:'ok',msg:`${c.no} 已生成，批次 ${b.code} 可供销售查询`,to:['销售人员','QC&QA经理'],go:['coa.list',null]});
+   toast('已放行，COA '+c.no+' 已自动生成','ok'); renderShell(); render();
+  }});
+}
+function doRefuse(code){
+ modal({title:'拒绝放行',body:`<div class="hint d">拒绝放行后批次进入<b>不合格</b>状态，销售不可查询。</div>
+  <div class="fld"><label>处理决定</label><select class="res" id="rfD" style="width:100%">
+   <option>不放行 — 待进一步处理</option><option>重新取样</option><option>复检</option><option>返工</option><option>降级</option><option>报废</option></select></div>
+  <div class="fld"><label>拒绝原因（必填）</label><textarea id="rfR" style="width:100%;height:70px;padding:8px;border:1px solid #dfe3e9;border-radius:3px"></textarea></div>`,
+  footer:`<button class="btn" onclick="closeModal()">取消</button><button class="btn dgr" onclick="confirmRefuse('${code}')">确认拒绝放行</button>`});
+}
+function confirmRefuse(code){
+ const d=$('#rfD').value, r=$('#rfR').value.trim();
+ if(!r){toast('请填写拒绝原因','bad');return;}
+ const b=BATCHES.find(x=>x.code===code); closeModal();
+ signOff({warn:'拒绝放行为关键质量决定，须电子签名。',meaning:'本人决定拒绝本批次放行',target:code,
+  extra:`<div class="sigbox" style="margin-top:10px">处理决定：<b>${d}</b><br>原因：${r}</div>`,
+  ok:()=>{ b.status='不合格';
+   addAudit({time:now(),user:ME.name,role:ME.role,act:'拒绝放行',target:code,old:'待放行',neu:'不合格',reason:d+'：'+r,sign:'PIN电子签名'});
+   toast('已拒绝放行','bad'); renderShell(); render(); }});
+}
+
+/* -------------------- OOS -------------------- */
+function vOOS(){
+ pageTitle('OOS 管理','<span style="color:#7b8794">超出规格结果调查与处理</span>');
+ let h=`<div class="hint"><b>OOS 判定原则（重要）：</b>仅当检测结果<b>未达最低等级「合格品」标准或客户专用规格</b>时才判定为 OOS。
+  未达目标等级但满足更低等级的情形按<b>降级</b>处理，不产生 OOS，避免大量假 OOS。</div>
+ <div class="grid g4" style="margin-bottom:12px">
+  ${kpi('OOS 总数',OOSL.length,'条记录','d')}
+  ${kpi('待调查',OOSL.filter(o=>o.status==='待调查').length,'条','w')}
+  ${kpi('调查中',OOSL.filter(o=>o.status==='调查中').length,'条','w')}
+  ${kpi('已关闭',OOSL.filter(o=>o.status==='已关闭').length,'条','g')}</div>`;
+ h+=`<div class="card"><h4>OOS 列表</h4><div class="tbwrap"><table class="tb zebra"><thead><tr>
+  <th>OOS 编号</th><th>批号</th><th>样品号</th><th>检验项目</th><th>规格</th><th class="num">原检测结果</th><th>化验员</th><th>发现时间</th><th>阶段</th><th>状态</th><th>负责人</th><th>操作</th></tr></thead><tbody>
+  ${OOSL.map(o=>`<tr class="clk" onclick="go('oos.view','${o.no}')"><td class="mono">${o.no}</td><td class="mono">${o.batch}</td>
+   <td class="mono">${o.sample}</td><td>${o.paramName}</td><td class="mono">${o.spec}</td>
+   <td class="num" style="color:#b3261e"><b>${o.orig} ${o.unit}</b></td><td>${o.analyst}</td><td class="mono" style="font-size:11.5px">${o.found}</td>
+   <td>${badge(o.phase,'t-info')}</td><td>${badge(o.status,o.status==='已关闭'?'t-ok':'t-bad')}</td><td>${o.owner}</td>
+   <td onclick="event.stopPropagation()"><button class="btn sm" onclick="go('oos.view','${o.no}')">调查</button></td></tr>`).join('')}
+ </tbody></table></div></div>`;
+ return h;
+}
+function vOOSView(no){
+ const o=OOSL.find(x=>x.no===no)||OOSL[0]; if(!o)return '<div class="empty">无 OOS 记录</div>';
+ pageTitle('OOS 调查 · '+o.no);
+ return oosCard(o,true);
+}
+function oosCard(o,full){
+ const phases=['发现','初步调查','实验室调查','复检审批','复检','根因分析','QA决定','CAPA','关闭'];
+ const pi=phases.indexOf(o.phase);
+ let h=`<div class="card"><div class="infobar">
+  ${ib('OOS 编号',o.no)}${ib('批号',o.batch)}${ib('样品号',o.sample)}${ib('检验项目',o.paramName)}
+  ${ib('规格要求',o.spec)}${ib('原检测结果',o.orig+' '+o.unit)}${ib('化验员',o.analyst)}${ib('发现时间',o.found)}
+  ${ib('当前状态',o.status)}${ib('调查负责人',o.owner)}</div>
+  <div class="bd"><div class="stepper">${phases.map((p,i)=>`<div class="sp ${i<pi?'done':i===pi?'on':''}"><i></i>${p}</div>`).join('')}</div></div></div>`;
+ if(o.retest){
+  h+=`<div class="card"><h4>原始结果 vs 复检结果 — 数据完整性演示</h4><div class="bd">
+   <div class="diffbox"><div class="b old"><div class="lb">首检（第 1 轮）· ${o.analyst}</div><div class="vv">${o.orig} ${o.unit}</div>
+     <div style="font-size:11px;color:#7b8794;margin-top:3px">永久保留 · 不可删除 · 不可覆盖</div></div>
+    <div style="font-size:20px;color:#7b8794">＋</div>
+    <div class="b new"><div class="lb">复检（第 2 轮）· ${o.retest.by}</div><div class="vv">${o.retest.val} ${o.unit}</div>
+     <div style="font-size:11px;color:#7b8794;margin-top:3px">${o.retest.at} · ${o.retest.note}</div></div></div>
+   <div class="hint" style="margin-top:10px">系统<b>同时保存</b>两个值。复检值不替代首检值；"报告值"标记仅在 OOS 调查得出明确结论后由 QC&QA 经理决定是否转移。</div></div></div>`;
+ }
+ h+=`<div class="grid g2"><div class="card"><h4>调查过程记录</h4><div class="bd np">
+  <table class="tb"><thead><tr><th>时间</th><th>人员</th><th>动作</th><th>说明</th></tr></thead><tbody>
+  ${o.steps.map(s=>`<tr><td class="mono" style="font-size:11.5px">${s.t}</td><td>${s.by}</td><td><b>${s.act}</b></td><td style="font-size:11.5px">${s.note}</td></tr>`).join('')}
+  </tbody></table></div></div>
+ <div class="card"><h4>根因分析与处理</h4><div class="bd">
+  <div class="fld"><label>原因类别</label><select class="res" id="oosCause" style="width:100%">
+   ${['仪器问题','标准液问题','样品制备问题','化验操作问题','数据录入错误','计算错误','取样问题','原料问题','生产工艺问题','设备问题','原因未知']
+     .map(c=>`<option ${o.cause===c?'selected':''}>${c}</option>`).join('')}</select></div>
+  <div class="fld"><label>调查结论 / CAPA</label><textarea id="oosConc" style="width:100%;height:80px;padding:8px;border:1px solid #dfe3e9;border-radius:3px">${o.conc||'实验室调查未发现差错；复检结果 '+(o.retest?o.retest.val+o.unit:'—')+' 符合最低标准。倾向为原料批次波动引起，已通知生产核查石灰氮进厂批号。'}</textarea></div>
+  <div class="fld"><label>最终处理决定（QC&QA 经理）</label><select class="res" id="oosDec" style="width:100%" ${can(ME,'oosFinal')?'':'disabled'}>
+   ${['放行','不放行','重新取样','复检','返工','降级','报废','继续调查'].map(d=>`<option ${o.decision===d?'selected':''}>${d}</option>`).join('')}</select></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">
+   ${can(ME,'oos')&&o.status!=='已关闭'?`<button class="btn" onclick="oosStep('${o.no}','实验室调查')">记录调查</button>
+     <button class="btn" onclick="oosRetest('${o.no}')">录入复检结果</button>`:''}
+   ${can(ME,'oosFinal')&&o.status!=='已关闭'?`<button class="btn pri" onclick="oosDecide('${o.no}')">最终决定并关闭</button>`:''}
+  </div>
+  ${o.decision?`<div class="hint g" style="margin-top:10px">最终决定：<b>${o.decision}</b> ｜ 批准人 ${o.decidedBy} ｜ ${o.decidedAt}</div>`:''}
+ </div></div></div>`;
+ return h;
+}
+function oosStep(no,act){
+ const o=OOSL.find(x=>x.no===no);
+ o.steps.push({t:now(),by:ME.name,act,note:$('#oosConc')?$('#oosConc').value.slice(0,120):''});
+ o.status='调查中'; o.phase='根因分析'; o.cause=$('#oosCause').value;
+ addAudit({time:now(),user:ME.name,role:ME.role,act:'OOS调查记录',target:no,old:'—',neu:act,reason:o.cause});
+ toast('调查记录已保存','ok'); render();
+}
+function oosRetest(no){
+ const o=OOSL.find(x=>x.no===no);
+ modal({title:'录入复检结果 — '+o.paramName,
+  body:`<div class="hint">复检结果将作为<b>第 ${(RESULTS.filter(r=>r.batch===o.batch&&r.code===o.code).length)+1} 轮</b>记录保存。首检值 <b>${o.orig}${o.unit}</b> 永久保留。</div>
+   <div class="fld"><label>复检数值</label><input class="res" id="rtV" style="width:100%" placeholder="输入复检结果"></div>
+   <div class="fld"><label>复检说明</label><input class="res" id="rtN" style="width:100%;text-align:left" value="原留样双平行复检"></div>`,
+  footer:`<button class="btn" onclick="closeModal()">取消</button><button class="btn pri" onclick="confirmOosRetest('${no}')">保存复检结果</button>`});
+}
+function confirmOosRetest(no){
+ const o=OOSL.find(x=>x.no===no), v=Number($('#rtV').value), n=$('#rtN').value;
+ if(isNaN(v)){toast('请输入有效数值','bad');return;}
+ const rd=RESULTS.filter(r=>r.batch===o.batch&&r.code===o.code).length+1;
+ SEQ.res++;
+ RESULTS.push({id:'R'+pad(SEQ.res,6),batch:o.batch,code:o.code,raw:v,round:rd,type:'复检',reportable:false,
+  analyst:ME.name,date:now().slice(0,10),time:now().slice(11),instr:P(o.code).instr,method:P(o.code).method,note:n,dur:P(o.code).dur,oos:no});
+ o.retest={val:v,by:ME.name,at:now(),note:n}; o.phase='根因分析'; o.status='调查中';
+ o.steps.push({t:now(),by:ME.name,act:'录入复检结果',note:`复检值 ${v}${o.unit}；首检值 ${o.orig}${o.unit} 完整保留`});
+ addAudit({time:now(),user:ME.name,role:ME.role,act:'录入复检结果',target:o.batch+' / '+o.paramName,old:String(o.orig),neu:String(v)+'（第'+rd+'轮·复检）',reason:'首检值保留，未覆盖',sign:'PIN电子签名'});
+ closeModal(); toast('复检结果已保存，首检原始值完整保留','ok'); render();
+}
+function oosDecide(no){
+ const o=OOSL.find(x=>x.no===no), d=$('#oosDec').value, c=$('#oosCause').value, conc=$('#oosConc').value;
+ signOff({warn:'OOS 最终处理决定属关键质量决策，须电子签名，决定后 OOS 关闭且不可修改。',
+  meaning:'本人作为 QC&QA 经理，对本次 OOS 调查结论与处理决定负责',target:no+' / '+o.batch,
+  extra:`<div class="sigbox" style="margin-top:10px">原因类别：<b>${c}</b><br>处理决定：<b>${d}</b><br>
+   首检值 <b>${o.orig}${o.unit}</b>（保留）｜ 复检值 <b>${o.retest?o.retest.val+o.unit:'无'}</b></div>`,
+  ok:()=>{
+   o.decision=d; o.decidedBy=ME.name; o.decidedAt=now(); o.status='已关闭'; o.phase='关闭'; o.cause=c; o.conc=conc;
+   o.steps.push({t:now(),by:ME.name,act:'QA 最终决定',note:`原因类别：${c}；决定：${d}`});
+   const b=BATCHES.find(x=>x.code===o.batch);
+   if(b){ if(d==='放行'||d==='降级'){ b.status='待放行';
+     if(o.retest){ RESULTS.filter(r=>r.batch===o.batch&&r.code===o.code).forEach(r=>r.reportable=false);
+      const rr=RESULTS.filter(r=>r.batch===o.batch&&r.code===o.code).sort((a,c2)=>c2.round-a.round)[0]; if(rr)rr.reportable=true;
+      addAudit({time:now(),user:ME.name,role:ME.role,act:'报告值转移',target:o.batch+' / '+o.paramName,old:String(o.orig)+'（首检·保留）',neu:String(o.retest.val)+'（复检·作为报告值）',reason:'依据 OOS 调查结论：'+d,sign:'PIN电子签名'}); }
+    } else if(d==='报废'||d==='不放行'){ b.status='不合格'; }
+    else if(d==='重新取样'||d==='复检'){ b.status='复检中'; } }
+   addAudit({time:now(),user:ME.name,role:ME.role,act:'OOS最终决定',target:no,old:'调查中',neu:'已关闭 / '+d,reason:c+'：'+conc.slice(0,60),sign:'PIN电子签名'});
+   toast('OOS 已关闭，处理决定：'+d,'ok'); renderShell(); render();
+  }});
+}
+function startOOS(code){
+ const b=BATCHES.find(x=>x.code===code), e=evaluateGrade(code);
+ const f=(e.blocker&&e.blocker.fails[0])||null;
+ SEQ.oos++;
+ const o={no:'OOS-DCDA-2026-'+pad(SEQ.oos,3),batch:code,sample:b.sampleNo,product:b.product,
+  code:f?f.code:'DCDA',paramName:f?f.name:'双氰胺含量',spec:f?f.spec:'—',orig:f?f.val:0,unit:f?f.unit:'',
+  analyst:b.analyst,found:now(),status:'调查中',owner:ME.name,cause:'',phase:'初步调查',decision:'',decidedBy:'',decidedAt:'',
+  steps:[{t:now(),by:ME.name,act:'手动启动 OOS 调查',note:'化验室主任判断需进一步调查'}],retest:null};
+ OOSL.push(o); b.status='OOS';
+ addAudit({time:now(),user:ME.name,role:ME.role,act:'启动OOS',target:code,old:b.status,neu:o.no,reason:'主任手动发起调查'});
+ toast('已启动 OOS 调查 '+o.no,'warn'); renderShell(); go('oos.view',o.no);
+}
+/* ============================================================
+   视图 3：质量分析（总览 / 趋势 / SPC / 相关性 / 班次对比 / 月度）
+   ============================================================ */
+let QF={param:'CA',grade:'优级品',shift:'全部',workshop:'全部',from:'',to:'',ma:5};
+const numParams=()=>PARAMS.filter(p=>p.dir!=='text'&&p.trend);
+
+function seriesOf(code,f){
+ f=f||QF;
+ return BATCHES.filter(b=>{
+  if(f.shift!=='全部'&&b.shift!==f.shift)return false;
+  if(f.workshop!=='全部'&&b.workshop!==f.workshop)return false;
+  if(f.from&&b.prodDate<f.from)return false;
+  if(f.to&&b.prodDate>f.to)return false;
+  return true;
+ }).map(b=>({b,v:reportVals(b.code)[code]})).filter(x=>typeof x.v==='number');
+}
+function qfBar(withParam,withGrade){
+ return `<div class="toolbar">
+  ${withParam?`<label>检验项目</label><select onchange="QF.param=this.value;render()">${numParams().map(p=>`<option value="${p.code}" ${QF.param===p.code?'selected':''}>${p.name}${p.unit?' ('+p.unit+')':''}</option>`).join('')}</select>`:''}
+  ${withGrade?`<label>规格等级</label><select onchange="QF.grade=this.value;render()">${GRADES.map(g=>`<option ${QF.grade===g?'selected':''}>${g}</option>`).join('')}</select>`:''}
+  <label>班次</label><select onchange="QF.shift=this.value;render()">${['全部','早','中','夜'].map(s=>`<option ${QF.shift===s?'selected':''}>${s}</option>`).join('')}</select>
+  <label>车间</label><select onchange="QF.workshop=this.value;render()">${['全部','一车间','二车间'].map(s=>`<option ${QF.workshop===s?'selected':''}>${s}</option>`).join('')}</select>
+  <label>日期</label><input type="date" value="${QF.from}" onchange="QF.from=this.value;render()"> ~ <input type="date" value="${QF.to}" onchange="QF.to=this.value;render()">
+  <button class="btn sm pri" onclick="render()">查询分析</button>
+  <button class="btn sm" onclick="QF={param:QF.param,grade:'优级品',shift:'全部',workshop:'全部',from:'',to:'',ma:5};render()">重置</button>
+  <span style="margin-left:auto;color:#7b8794;font-size:12px">规格版本 ${SPECV.id} ${SPECV.ver}</span></div>`;
+}
+
+/* ---------- 质量总览 ---------- */
+function vOverview(){
+ pageTitle('质量总览');
+ const list=numParams();
+ let h=qfBar(false,true);
+ h=`<div class="card">${h}<div class="bd np"><table class="tb zebra"><thead><tr>
+  <th>检验项目</th><th>规格(${QF.grade})</th><th class="num">N</th><th class="num">平均值</th><th class="num">最小</th><th class="num">最大</th>
+  <th class="num">极差</th><th class="num">标准差</th><th class="num">中位数</th><th class="num">P25</th><th class="num">P75</th>
+  <th class="num">CPU/CPL</th><th class="num">Cpk</th><th>过程能力</th><th>超标/预警</th></tr></thead><tbody>
+  ${list.map(p=>{
+   const arr=seriesOf(p.code).map(x=>x.v), st=stats(arr), cap=capability(p.code,QF.grade,arr);
+   if(!st)return '';
+   const fails=seriesOf(p.code).filter(x=>judge(p.code,x.v,QF.grade).v==='fail').length;
+   const warns=seriesOf(p.code).filter(x=>judge(p.code,x.v,QF.grade).v==='warn').length;
+   const cpk=cap?cap.Cpk:null;
+   const lvl=cpk===null?'—':cpk>=1.67?'优秀':cpk>=1.33?'充分':cpk>=1.0?'勉强':'不足';
+   const lc=cpk===null?'t-mute':cpk>=1.33?'t-ok':cpk>=1.0?'t-warn':'t-bad';
+   return `<tr class="clk" onclick="QF.param='${p.code}';go('qa.trend')"><td><b>${p.name}</b></td><td class="mono">${specText(p.code,QF.grade)}</td>
+    <td class="num">${st.n}</td><td class="num">${st.mean.toFixed(p.dgShow)}</td><td class="num">${st.min.toFixed(p.dgShow)}</td>
+    <td class="num">${st.max.toFixed(p.dgShow)}</td><td class="num">${st.range.toFixed(p.dgShow)}</td><td class="num">${st.sd.toFixed(p.dgShow+1)}</td>
+    <td class="num">${st.median.toFixed(p.dgShow)}</td><td class="num">${st.p25.toFixed(p.dgShow)}</td><td class="num">${st.p75.toFixed(p.dgShow)}</td>
+    <td class="num">${cap?((cap.CPU!==undefined?'CPU '+cap.CPU.toFixed(2):'')+(cap.CPL!==undefined?(cap.CPU!==undefined?' / ':'')+'CPL '+cap.CPL.toFixed(2):'')):'—'}</td>
+    <td class="num"><b>${cpk===null?'—':cpk.toFixed(2)}</b></td><td>${badge(lvl,lc)}</td>
+    <td>${fails?`<span class="tag t-bad">${fails} 超标</span> `:''}${warns?`<span class="tag t-warn">${warns} 预警</span>`:''}${!fails&&!warns?'<span class="tag t-ok">全部合格</span>':''}</td></tr>`;}).join('')}
+ </tbody></table></div></div>`;
+ h+=`<div class="hint"><b>过程能力指数说明（已修正）：</b>双氰胺多数项目为<b>单侧规格</b>（≤ 或 ≥），单侧规格<b>不存在 Cp</b>，系统仅计算 CPU（上限型）或 CPL（下限型），Cpk 取其值；
+  仅熔点为双侧区间规格，才同时计算 Cp。Cpk 的有效性依赖过程处于统计稳态且近似正态，请结合 SPC 控制图判读。</div>`;
+ const g={}; GRADES.forEach(x=>g[x]=0); let ng=0;
+ BATCHES.forEach(b=>{if(evaluateGrade(b.code).verdict==='待检')return; const a=gradeOf(b.code); if(a)g[a]++; else ng++;});
+ h+=`<div class="grid g2"><div class="card"><h4>等级分布</h4><div class="bd">${barChart({h:240,dg:0,
+  data:GRADES.map(x=>({x,y:g[x],lab:g[x]+''})).concat(ng?[{x:'未定级',y:ng,lab:ng+'',c:'#b3261e'}]:[])})}</div></div>
+  <div class="card"><h4>目标等级达成情况</h4><div class="bd">${(()=>{
+   const ok=BATCHES.filter(b=>evaluateGrade(b.code).verdict==='合格').length;
+   const dn=BATCHES.filter(b=>evaluateGrade(b.code).verdict==='降级建议').length;
+   const oo=BATCHES.filter(b=>evaluateGrade(b.code).verdict==='OOS').length;
+   return barChart({h:240,dg:0,data:[{x:'达到目标等级',y:ok,lab:ok+'',c:'#2f7d4f'},{x:'降级建议',y:dn,lab:dn+'',c:'#a76a00'},{x:'OOS',y:oo,lab:oo+'',c:'#b3261e'}]});})()}
+   <div class="hint" style="margin-top:8px">一次达标率 = 达到目标等级批次 / 已完成检验批次 = <b>${(()=>{const t=BATCHES.filter(b=>evaluateGrade(b.code).verdict!=='待检');
+     return t.length?(t.filter(b=>evaluateGrade(b.code).verdict==='合格').length/t.length*100).toFixed(2):'—';})()}%</b></div></div></div></div>`;
+ return h;
+}
+
+/* ---------- 趋势分析 ---------- */
+function vTrend(){
+ pageTitle('质量趋势分析');
+ const p=P(QF.param), ser=seriesOf(QF.param);
+ const arr=ser.map(x=>x.v), st=stats(arr);
+ const sp=SPEC[QF.param]?SPEC[QF.param][QF.grade]:null, wv=warnOf(QF.param,QF.grade);
+ const c=imr(arr), flags=nelson(arr,c);
+ let h=`<div class="card">${qfBar(true,true)}<div class="bd">`;
+ if(!st){h+='<div class="empty">该筛选条件下无数据</div></div></div>';return h;}
+ const lines=[];
+ if(typeof sp==='number')lines.push({y:sp,c:'#b3261e',t:(p.dir==='ge'?'LSL ':'USL ')+sp});
+ if(Array.isArray(sp)){lines.push({y:sp[0],c:'#b3261e',t:'LSL '+sp[0]});lines.push({y:sp[1],c:'#b3261e',t:'USL '+sp[1]});}
+ if(typeof wv==='number')lines.push({y:wv,c:'#a76a00',t:'预警 '+wv});
+ lines.push({y:st.mean,c:'#2f7d4f',t:'均值 '+st.mean.toFixed(p.dgShow),dash:'2,3'});
+ h+=`<div class="legend"><span><i style="background:#1f5fa8"></i>检测值</span><span><i style="background:#9aa7b8"></i>${QF.ma}点移动平均</span>
+  <span><i style="background:#b3261e"></i>规格限</span><span><i style="background:#a76a00"></i>内部预警线</span><span><i style="background:#2f7d4f"></i>均值</span>
+  <span style="color:#b3261e">○ 红圈 = SPC 判异点</span></div>
+  ${lineChart({h:330,dg:p.dgShow,data:ser.map((x,i)=>{const j=judge(QF.param,x.v,QF.grade); const f=flags.find(y=>y.i===i);
+    return {x:x.b.code.slice(-4),x2:x.b.prodDate.slice(5),y:x.v,flag:!!f,
+     c:j.v==='fail'?'#b3261e':j.v==='warn'?'#a76a00':'#1f5fa8',
+     tip:`批号 ${x.b.code}\n日期 ${x.b.prodDate} ${x.b.shift}班 ${x.b.workshop}\n${p.name} ${x.v}${p.unit}\n规格 ${specText(QF.param,QF.grade)}\n判定 ${JT[j.v][0]}\n化验员 ${x.b.analyst}`+(f?'\n⚠ '+f.txt:'')};}),
+   ma:movAvg(arr,QF.ma),lines})}
+  <div class="hint" style="margin-top:6px">规格版本 <b>${SPECV.id} ${SPECV.ver}</b>（${SPECV.from} 起生效）全程未变更，故规格线为单一水平线。若期间发生版本切换，图上将以竖线标注切换点并分段绘制规格线。</div>
+  </div></div>`;
+ h+=`<div class="grid g2"><div class="card"><h4>描述性统计 — ${p.name}</h4><div class="bd"><div class="grid g4" style="gap:8px">
+  ${['样本数 N::'+st.n,'平均值::'+st.mean.toFixed(p.dgShow+1),'最大值::'+st.max.toFixed(p.dgShow),'最小值::'+st.min.toFixed(p.dgShow),
+     '极差::'+st.range.toFixed(p.dgShow),'标准差 SD::'+st.sd.toFixed(p.dgShow+2),'方差::'+st.var.toFixed(p.dgShow+3),'中位数::'+st.median.toFixed(p.dgShow),
+     'P25::'+st.p25.toFixed(p.dgShow),'P75::'+st.p75.toFixed(p.dgShow),'四分位距::'+(st.p75-st.p25).toFixed(p.dgShow),'变异系数 CV::'+(st.sd/st.mean*100).toFixed(2)+'%']
+   .map(s=>{const [k,v]=s.split('::');return `<div style="border:1px solid #eef1f5;padding:7px 9px;border-radius:2px"><div style="font-size:10.5px;color:#7b8794">${k}</div><div style="font-size:15px;font-weight:600" class="mono">${v}</div></div>`;}).join('')}
+  </div></div></div>
+  <div class="card"><h4>过程能力 — 规格等级 ${QF.grade}</h4><div class="bd">${(()=>{
+   const cap=capability(QF.param,QF.grade,arr);
+   if(!cap)return '<div class="empty">该等级下此项目为「/」不检测，无规格限，不计算过程能力</div>';
+   const rows=[];
+   if(cap.Cp!==undefined)rows.push(['Cp',cap.Cp.toFixed(3)]);
+   if(cap.CPU!==undefined)rows.push(['CPU（上限侧）',cap.CPU.toFixed(3)]);
+   if(cap.CPL!==undefined)rows.push(['CPL（下限侧）',cap.CPL.toFixed(3)]);
+   rows.push(['Cpk',cap.Cpk.toFixed(3)]);rows.push(['Ppk',cap.Ppk.toFixed(3)]);
+   const lvl=cap.Cpk>=1.67?['优秀（≥1.67）','t-ok']:cap.Cpk>=1.33?['充分（1.33~1.67）','t-ok']:cap.Cpk>=1.0?['勉强（1.00~1.33）','t-warn']:['不足（<1.00）','t-bad'];
+   return `<table class="dl">${rows.map(r=>`<tr><td>${r[0]}</td><td class="mono" style="font-size:15px;font-weight:600">${r[1]}</td></tr>`).join('')}
+    <tr><td>能力评价</td><td>${badge(lvl[0],lvl[1])}</td></tr></table>
+    <div class="hint" style="margin-top:10px">${cap.note}</div>`;})()}</div></div></div>`;
+ h+=`<div class="card"><h4>本项目全部检测记录（${ser.length}）<span class="rt"><button class="btn sm" onclick="exportCSV('tb_tr','${p.name}趋势数据')">导出 CSV</button></span></h4>
+  <div class="tbwrap"><table class="tb zebra" id="tb_tr"><thead><tr><th>批号</th><th>生产日期</th><th>车间</th><th>班次</th><th>班组</th>
+   <th class="num">检测值</th><th>单位</th><th>规格(${QF.grade})</th><th>判定</th><th>化验员</th><th>系统判级</th></tr></thead><tbody>
+   ${ser.map(x=>{const j=judge(QF.param,x.v,QF.grade);
+    return `<tr class="clk" onclick="go('batch','${x.b.code}')"><td class="mono">${x.b.code}</td><td class="mono">${x.b.prodDate}</td>
+    <td>${x.b.workshop}</td><td>${x.b.shift}班</td><td>${x.b.team}</td><td class="num"><b>${x.v.toFixed(p.dgShow)}</b></td><td>${p.unit||'—'}</td>
+    <td class="mono">${specText(QF.param,QF.grade)}</td><td>${judgeTag(j)}</td><td>${x.b.analyst}</td><td>${gradeTag(gradeOf(x.b.code))}</td></tr>`;}).join('')}
+  </tbody></table></div></div>`;
+ return h;
+}
+
+/* ---------- SPC ---------- */
+function vSPC(){
+ pageTitle('SPC 控制图','<span style="color:#7b8794">I-MR 单值移动极差图 · Nelson 8 判异准则</span>');
+ const p=P(QF.param), ser=seriesOf(QF.param), arr=ser.map(x=>x.v);
+ let h=`<div class="card">${qfBar(true,true)}</div>`;
+ const c=imr(arr);
+ if(!c)return h+'<div class="empty">数据不足，至少需 2 个批次</div>';
+ const flags=nelson(arr,c);
+ const sp=SPEC[QF.param]?SPEC[QF.param][QF.grade]:null;
+ const lines=[{y:c.CL,c:'#2f7d4f',t:'CL '+c.CL.toFixed(p.dgShow+1),dash:'0'},
+  {y:c.UCL,c:'#b3261e',t:'UCL '+c.UCL.toFixed(p.dgShow+1)},{y:c.LCL,c:'#b3261e',t:'LCL '+c.LCL.toFixed(p.dgShow+1)},
+  {y:c.CL+c.sigma,c:'#c9d3de',t:'+1σ',dash:'2,4'},{y:c.CL-c.sigma,c:'#c9d3de',t:'-1σ',dash:'2,4'},
+  {y:c.CL+2*c.sigma,c:'#dcc9a0',t:'+2σ',dash:'2,4'},{y:c.CL-2*c.sigma,c:'#dcc9a0',t:'-2σ',dash:'2,4'}];
+ if(typeof sp==='number')lines.push({y:sp,c:'#5b3ca8',t:(p.dir==='ge'?'LSL':'USL')+' '+sp,dash:'8,3'});
+ h+=`<div class="card"><h4>I 图（单值控制图）— ${p.name}</h4><div class="bd">
+  <div class="legend"><span><i style="background:#2f7d4f"></i>中心线 CL</span><span><i style="background:#b3261e"></i>控制限 UCL/LCL（±2.66×MR̄）</span>
+   <span><i style="background:#5b3ca8"></i>规格限（非控制限）</span><span style="color:#b3261e">○ 判异点</span></div>
+  ${lineChart({h:320,dg:p.dgShow+1,R:130,data:ser.map((x,i)=>{const f=flags.find(y=>y.i===i);
+   return {x:x.b.code.slice(-4),x2:x.b.prodDate.slice(5),y:x.v,flag:!!f,c:f?'#b3261e':'#1f5fa8',
+    tip:`${x.b.code}\n${x.b.prodDate} ${x.b.shift}班\n值 ${x.v}${p.unit}\nCL ${c.CL.toFixed(3)}  σ ${c.sigma.toFixed(4)}`+(f?'\n⚠ '+f.txt:'')};}),lines})}
+ </div></div>`;
+ h+=`<div class="card"><h4>MR 图（移动极差）</h4><div class="bd">
+  ${lineChart({h:210,dg:p.dgShow+1,R:120,color:'#4a5768',data:c.mr.map((v,i)=>({x:ser[i+1].b.code.slice(-4),y:v,c:v>c.mrUCL?'#b3261e':'#4a5768',
+   tip:`MR ${v.toFixed(4)}\nUCL ${c.mrUCL.toFixed(4)}`})),
+   lines:[{y:c.mrCL,c:'#2f7d4f',t:'MR̄ '+c.mrCL.toFixed(3),dash:'0'},{y:c.mrUCL,c:'#b3261e',t:'UCL '+c.mrUCL.toFixed(3)}]})}</div></div>`;
+ h+=`<div class="card"><h4>判异分析（Nelson 准则）<span class="rt"><span style="font-weight:400;color:#7b8794;font-size:11.5px">已启用规则 1 / 2 / 3 / 5 / 6</span></span></h4><div class="bd">`;
+ if(!flags.length)h+='<div class="hint g">✓ 未检出判异信号，过程处于统计受控状态。</div>';
+ else{
+  const last=flags[flags.length-1];
+  h+=`<div class="hint w">共检出 <b>${flags.length}</b> 个判异信号。最新信号：<b>${last.txt}</b>（批号 ${ser[last.i].b.code}）</div>
+   <table class="tb"><thead><tr><th>序号</th><th>批号</th><th>日期</th><th class="num">检测值</th><th>触发规则</th><th>说明</th><th>是否超规格</th></tr></thead><tbody>
+   ${flags.map((f,k)=>{const x=ser[f.i], j=judge(QF.param,x.v,QF.grade);
+    return `<tr><td class="num">${k+1}</td><td class="mono">${x.b.code}</td><td class="mono">${x.b.prodDate}</td>
+     <td class="num">${x.v.toFixed(p.dgShow)}</td><td><span class="tag t-warn">规则 ${f.rule}</span></td><td style="font-size:11.5px">${f.txt}</td>
+     <td>${j.v==='fail'?'<span class="tag t-bad">已超规格</span>':'<span class="tag t-info">未超规格</span>'}</td></tr>`;}).join('')}</tbody></table>
+   <div class="hint" style="margin-top:10px"><b>系统提示：</b>${(()=>{
+     const r3=flags.filter(f=>f.rule===3).length, r2=flags.filter(f=>f.rule===2).length;
+     const msgs=[];
+     if(r3)msgs.push('检测值虽未全部超出规格，但过程存在<b>连续上升/下降趋势</b>，提示工艺参数发生系统性漂移，建议核查原料批次与工序控制。');
+     if(r2)msgs.push('存在<b>连续 9 点位于中心线同一侧</b>，提示过程均值发生偏移。');
+     if(!msgs.length)msgs.push('存在个别异常点，建议核查对应批次的原始记录与仪器状态。');
+     return msgs.join('<br>');})()}</div>`;
+ }
+ h+='</div></div>';
+ return h;
+}
+
+/* ---------- 参数相关性 ---------- */
+let CORR={a:'CA',b:'DCDA'};
+function vCorr(){
+ pageTitle('参数相关性分析');
+ const A=P(CORR.a), B=P(CORR.b);
+ const rows=BATCHES.map(b=>({b,x:reportVals(b.code)[CORR.a],y:reportVals(b.code)[CORR.b]}))
+  .filter(r=>typeof r.x==='number'&&typeof r.y==='number');
+ const fit=pearson(rows.map(r=>r.x),rows.map(r=>r.y));
+ let h=`<div class="card"><div class="toolbar">
+  <label>参数 A（X 轴）</label><select onchange="CORR.a=this.value;render()">${numParams().map(p=>`<option value="${p.code}" ${CORR.a===p.code?'selected':''}>${p.name}</option>`).join('')}</select>
+  <label>参数 B（Y 轴）</label><select onchange="CORR.b=this.value;render()">${numParams().map(p=>`<option value="${p.code}" ${CORR.b===p.code?'selected':''}>${p.name}</option>`).join('')}</select>
+  <button class="btn sm pri" onclick="render()">分析</button>
+  <span style="margin-left:auto;font-size:12px;color:#7b8794">常用组合：钙 vs 双氰胺含量 ｜ 三聚氰胺 vs 双氰胺含量 ｜ 灰分 vs 白度</span></div>
+ <div class="bd"><div class="grid g2">
+  <div>${scatterChart({h:340,dgx:A.dgShow,dgy:B.dgShow,xlab:A.name+(A.unit?' ('+A.unit+')':''),ylab:B.name+(B.unit?' ('+B.unit+')':''),
+   data:rows.map(r=>({x:r.x,y:r.y,tip:`${r.b.code}\n${A.name} ${r.x}${A.unit}\n${B.name} ${r.y}${B.unit}\n${r.b.prodDate} ${r.b.shift}班`})),fit})}</div>
+  <div>${fit?`<table class="dl">
+    <tr><td>样本数 n</td><td class="mono">${fit.n}</td></tr>
+    <tr><td>Pearson r</td><td class="mono" style="font-size:17px;font-weight:600">${fit.r.toFixed(4)}</td></tr>
+    <tr><td>决定系数 R²</td><td class="mono" style="font-size:15px;font-weight:600">${fit.r2.toFixed(4)}</td></tr>
+    <tr><td>回归方程</td><td class="mono">y = ${fit.slope.toFixed(5)}x ${fit.icept>=0?'+':'−'} ${Math.abs(fit.icept).toFixed(4)}</td></tr>
+    <tr><td>相关强度</td><td>${(()=>{const a=Math.abs(fit.r);
+      const t=a>=0.8?['强相关','t-bad']:a>=0.5?['中等相关','t-warn']:a>=0.3?['弱相关','t-info']:['基本无相关','t-mute'];
+      return badge((fit.r<0?'负向 · ':'正向 · ')+t[0],t[1]);})()}</td></tr></table>
+   <div class="hint" style="margin-top:12px">${Math.abs(fit.r)>=0.5
+     ?`<b>${A.name}</b> 与 <b>${B.name}</b> 存在${fit.r<0?'负':'正'}相关（|r|=${Math.abs(fit.r).toFixed(2)}）。可结合工艺原理判断是否存在因果关系，并纳入工艺优化考量。`
+     :'两参数间未见明显线性相关，建议更换参数组合或延长统计区间。'}</div>
+   <div class="hint w" style="margin-top:8px">注意：相关不等于因果。r 值仅反映线性关联强度，异常值与分层数据（如不同班次混合）均会影响结果。</div>`:'<div class="empty">数据不足</div>'}</div>
+ </div></div></div>`;
+ return h;
+}
+
+/* ---------- 班次 / 车间对比 ---------- */
+function vShift(){
+ pageTitle('班次 / 车间对比分析','<span style="color:#7b8794">定位质量波动的组织来源</span>');
+ const p=P(QF.param);
+ const byShift={}, byWs={}, byTeam={};
+ ['早','中','夜'].forEach(s=>byShift[s]=[]);
+ WORKSHOPS.forEach(w=>byWs[w]=[]);
+ OPERATORS.forEach(t=>byTeam[t]=[]);
+ BATCHES.forEach(b=>{const v=reportVals(b.code)[QF.param];
+  if(typeof v!=='number')return; byShift[b.shift].push(v); byWs[b.workshop].push(v); byTeam[b.team].push(v);});
+ const mk=(obj,label)=>{
+  const ks=Object.keys(obj).filter(k=>obj[k].length);
+  return `<div class="card"><h4>${label} — ${p.name}</h4><div class="bd">
+   ${barChart({h:220,dg:p.dgShow,data:ks.map(k=>{const s=stats(obj[k]);
+     return {x:k+(label.includes('班次')?'班':''),y:s.mean,lab:s.mean.toFixed(p.dgShow),
+      c:'#1f5fa8',tip:`${k}\n均值 ${s.mean.toFixed(p.dgShow+1)}\nSD ${s.sd.toFixed(p.dgShow+2)}\nn=${s.n}\n范围 ${s.min.toFixed(p.dgShow)}~${s.max.toFixed(p.dgShow)}`};})})}
+   <table class="tb" style="margin-top:8px"><thead><tr><th>${label}</th><th class="num">n</th><th class="num">均值</th><th class="num">标准差</th><th class="num">最小</th><th class="num">最大</th><th class="num">超标数</th></tr></thead><tbody>
+   ${ks.map(k=>{const s=stats(obj[k]);
+     const f=obj[k].filter(v=>judge(QF.param,v,QF.grade).v==='fail').length;
+     return `<tr><td><b>${k}</b></td><td class="num">${s.n}</td><td class="num">${s.mean.toFixed(p.dgShow+1)}</td>
+      <td class="num">${s.sd.toFixed(p.dgShow+2)}</td><td class="num">${s.min.toFixed(p.dgShow)}</td><td class="num">${s.max.toFixed(p.dgShow)}</td>
+      <td class="num">${f?`<span class="tag t-bad">${f}</span>`:'0'}</td></tr>`;}).join('')}</tbody></table></div></div>`;
+ };
+ let h=`<div class="card">${qfBar(true,true)}</div>`;
+ h+=`<div class="grid g2">${mk(byShift,'按班次')}${mk(byWs,'按车间')}</div>`;
+ h+=mk(byTeam,'按操作班组');
+ const sMean={}; ['早','中','夜'].forEach(s=>{const st=stats(byShift[s]); if(st)sMean[s]=st.mean;});
+ const ks=Object.keys(sMean);
+ if(ks.length===3){
+  const mx=ks.reduce((a,b)=>sMean[a]>sMean[b]?a:b), mn=ks.reduce((a,b)=>sMean[a]<sMean[b]?a:b);
+  const diff=Math.abs(sMean[mx]-sMean[mn]), rel=diff/sMean[mn]*100;
+  h+=`<div class="hint ${rel>15?'w':''}"><b>分析提示：</b>${p.name} 在 <b>${mx}班</b>（均值 ${sMean[mx].toFixed(p.dgShow+1)}）与 <b>${mn}班</b>（均值 ${sMean[mn].toFixed(p.dgShow+1)}）之间相差 <b>${diff.toFixed(p.dgShow+1)}${p.unit}</b>（相对差异 ${rel.toFixed(1)}%）。
+   ${rel>15?'差异较明显，建议核查该班次的操作规程执行、设备参数设定与交接班记录。':'班次间差异不显著。'}</div>`;
+ }
+ return h;
+}
+
+/* ---------- 月度统计 ---------- */
+function vMonth(){
+ pageTitle('月度统计');
+ const m={};
+ BATCHES.forEach(b=>{const k=b.prodDate.slice(0,7); (m[k]=m[k]||[]).push(b);});
+ const keys=Object.keys(m).sort();
+ let h=`<div class="card"><h4>月度质量汇总<span class="rt"><button class="btn sm" onclick="exportCSV('tb_m','月度统计')">导出 CSV</button></span></h4>
+ <div class="bd np"><table class="tb zebra" id="tb_m"><thead><tr><th>月份</th><th class="num">批次数</th><th class="num">产量(吨)</th>
+  <th class="num">已放行</th><th class="num">一次达标率</th><th class="num">降级</th><th class="num">OOS</th>
+  <th class="num">双氰胺均值</th><th class="num">钙均值</th><th class="num">三聚氰胺均值</th><th class="num">加热减量均值</th><th>主要等级</th></tr></thead><tbody>
+ ${keys.map(k=>{const bs=m[k];
+   const ok=bs.filter(b=>evaluateGrade(b.code).verdict==='合格').length;
+   const dn=bs.filter(b=>evaluateGrade(b.code).verdict==='降级建议').length;
+   const oo=bs.filter(b=>evaluateGrade(b.code).verdict==='OOS').length;
+   const sv=c=>{const s=stats(bs.map(b=>reportVals(b.code)[c]).filter(v=>typeof v==='number'));return s;};
+   const gc={}; bs.forEach(b=>{const g=gradeOf(b.code); if(g)gc[g]=(gc[g]||0)+1;});
+   const top=Object.keys(gc).sort((a,b)=>gc[b]-gc[a])[0];
+   return `<tr><td class="mono"><b>${k}</b></td><td class="num">${bs.length}</td><td class="num">${bs.reduce((s,b)=>s+b.qty,0).toFixed(1)}</td>
+    <td class="num">${bs.filter(b=>b.status==='已放行').length}</td><td class="num">${(ok/bs.length*100).toFixed(1)}%</td>
+    <td class="num">${dn}</td><td class="num">${oo?`<span class="tag t-bad">${oo}</span>`:'0'}</td>
+    <td class="num">${sv('DCDA')?sv('DCDA').mean.toFixed(3):'—'}</td><td class="num">${sv('CA')?sv('CA').mean.toFixed(0):'—'}</td>
+    <td class="num">${sv('MEL')?sv('MEL').mean.toFixed(0):'—'}</td><td class="num">${sv('LOD')?sv('LOD').mean.toFixed(3):'—'}</td>
+    <td>${top?gradeTag(top)+' ×'+gc[top]:'—'}</td></tr>`;}).join('')}
+ </tbody></table></div></div>`;
+ h+=`<div class="grid g2">
+  <div class="card"><h4>月度批次数</h4><div class="bd">${barChart({h:230,dg:0,data:keys.map(k=>({x:k,y:m[k].length,lab:m[k].length+''}))})}</div></div>
+  <div class="card"><h4>月度一次达标率 (%)</h4><div class="bd">${barChart({h:230,dg:1,data:keys.map(k=>{
+    const ok=m[k].filter(b=>evaluateGrade(b.code).verdict==='合格').length;
+    const v=ok/m[k].length*100; return {x:k,y:v,lab:v.toFixed(1)+'%',c:v>=90?'#2f7d4f':v>=75?'#a76a00':'#b3261e'};})})}</div></div></div>`;
+ return h;
+}
+/* ============================================================
+   视图 4：COA / 销售查询 / 规格管理 / 审计追踪 / 用户 / 系统设置
+   ============================================================ */
+
+/* ---------- COA ---------- */
+function vCoaList(){
+ pageTitle('COA 列表','<span style="color:#7b8794">仅依据已放行的正式数据自动生成</span>');
+ return `<div class="grid g4" style="margin-bottom:12px">
+  ${kpi('COA 总数',COAS.length,'张','')}${kpi('本月签发',COAS.filter(c=>c.issued.slice(0,7)==='2026-08').length,'张','g')}
+  ${kpi('模板数量',5,'个','m')}${kpi('编号规则','COA-DCDA-2026-######','唯一编号','m')}</div>
+ <div class="card"><h4>COA 列表<span class="rt"><button class="btn sm" onclick="exportCSV('tb_coa','COA列表')">导出 CSV</button></span></h4>
+ <div class="toolbar"><input placeholder="搜索 COA 编号 / 批号" oninput="filterTb('tb_coa',this.value)" style="width:240px"></div>
+ <div class="tbwrap"><table class="tb zebra" id="tb_coa"><thead><tr><th>COA 编号</th><th>批号</th><th>产品</th><th>产品等级</th><th>模板</th><th>签发时间</th><th>批准人</th><th>复验日期</th><th>版本</th><th>操作</th></tr></thead><tbody>
+ ${COAS.slice().reverse().map(c=>`<tr class="clk" onclick="go('coa.view','${c.no}')"><td class="mono">${c.no}</td><td class="mono">${c.batch}</td>
+  <td>${c.product}</td><td>${gradeTag(c.grade)}</td><td>${c.tpl}</td><td class="mono" style="font-size:11.5px">${c.issued}</td>
+  <td>${c.by}</td><td class="mono">${c.retest}</td><td>${c.ver}</td>
+  <td onclick="event.stopPropagation()"><button class="btn sm pri" onclick="go('coa.view','${c.no}')">查看</button>
+   <button class="btn sm" onclick="dlCoa('${c.no}')">下载</button></td></tr>`).join('')}
+ </tbody></table></div></div>`;
+}
+let COATPL='标准COA';
+function vCoaView(no){
+ const c=COAS.find(x=>x.no===no)||COAS[COAS.length-1];
+ if(!c)return '<div class="empty">暂无 COA</div>';
+ const b=BATCHES.find(x=>x.code===c.batch);
+ pageTitle('COA 证书 · '+c.no);
+ const tplParams={'标准COA':PARAMS.filter(p=>b.plan[p.code]&&p.coa),
+  '医药客户COA':PARAMS.filter(p=>b.plan[p.code]&&['APPR','DCDA','LOD','ASH','CA','MEL','WHT','MP','NTU'].includes(p.code)),
+  '工业客户COA':PARAMS.filter(p=>b.plan[p.code]&&['APPR','DCDA','LOD','ASH','MP'].includes(p.code)),
+  '电子级客户COA':PARAMS.filter(p=>b.plan[p.code]&&['APPR','DCDA','LOD','ASH','CA','WHT','MP','NTU','BLK'].includes(p.code))}[COATPL]||[];
+ const vals=reportVals(b.code);
+ let h=`<div class="toolbar noprint" style="border:1px solid #dfe3e9;background:#fff;border-radius:3px;margin-bottom:12px">
+  <label>COA 模板</label><select onchange="COATPL=this.value;render()">${['标准COA','医药客户COA','工业客户COA','电子级客户COA'].map(t=>`<option ${COATPL===t?'selected':''}>${t}</option>`).join('')}</select>
+  <button class="btn sm pri" onclick="dlCoa('${c.no}')">下载 COA</button>
+  <button class="btn sm" onclick="window.print()">打印</button>
+  <button class="btn sm" onclick="go('coa.verify','${c.no}')">二维码验真</button>
+  <span style="margin-left:auto;font-size:12px;color:#7b8794">COA 仅依据已放行的正式数据生成，任何人不可手工修改检测结果</span></div>`;
+ h+=`<div class="coa" id="coaDoc">
+  <div style="display:flex;align-items:flex-start;border-bottom:2px solid #333;padding-bottom:10px;margin-bottom:12px">
+   <div style="flex:1"><div style="font-size:16px;font-weight:700;letter-spacing:2px">${COMPANY}</div>
+    <div style="font-size:11px;color:#555;margin-top:2px">NINGXIA YULIN CHEMICAL CO., LTD.</div></div>
+   <div style="text-align:right;font-size:11px"><div>COA 编号：<b>${c.no}</b></div><div>文档版本：${c.ver}</div><div>表单编号：${FORMNO}</div></div></div>
+  <h2>产 品 质 量 证 明 书</h2><div class="cen" style="font-size:11px;color:#555;letter-spacing:2px;margin-bottom:6px">CERTIFICATE OF ANALYSIS</div>
+  <table><tr><th style="width:15%">产品名称</th><td style="width:35%">${b.product}（${b.productEn}）</td><th style="width:15%">产品等级</th><td>${c.grade}</td></tr>
+   <tr><th>生产批号</th><td class="mono">${b.code}</td><th>数量</th><td>${b.qty} 吨</td></tr>
+   <tr><th>生产日期</th><td class="mono">${b.prodDate}</td><th>复验日期 / 有效期</th><td class="mono">${c.retest}（生产日期起 24 个月）</td></tr>
+   <tr><th>取样日期</th><td class="mono">${b.sampleDate} ${b.sampleTime}</td><th>规格版本</th><td class="mono">${b.specver}</td></tr></table>
+  <table style="margin-top:10px"><thead><tr><th style="width:5%">序号</th><th style="width:22%">检验项目</th><th style="width:20%">规格要求</th>
+   <th style="width:13%">检测结果</th><th style="width:8%">单位</th><th style="width:24%">检验方法</th><th style="width:8%">结论</th></tr></thead><tbody>
+   ${tplParams.map((p,i)=>{const j=judge(p.code,vals[p.code],c.grade);
+    return `<tr><td class="cen">${i+1}</td><td>${p.name}<div style="font-size:9.5px;color:#666">${p.en}</div></td>
+     <td class="cen mono">${specText(p.code,c.grade)}</td>
+     <td class="cen mono"><b>${p.dir==='text'?vals[p.code]:(j.rv!==undefined?j.rv.toFixed(p.dg):'—')}</b></td>
+     <td class="cen">${p.unit||'—'}</td><td style="font-size:10.5px">${p.method}</td>
+     <td class="cen">${j.v==='fail'?'不合格':'合格'}</td></tr>`;}).join('')}</tbody></table>
+  <table style="margin-top:10px"><tr><th style="width:15%">检验结论</th><td colspan="3">
+   经检验，本批产品各项指标<b>符合 ${c.grade} 质量标准</b>（规格版本 ${b.specver}），准予放行。</td></tr></table>
+  <div style="display:flex;margin-top:16px;align-items:flex-end">
+   <div style="flex:1;font-size:11px;line-height:1.9">
+    <div>批 准 人：<b>${c.by}</b>（QC&QA 经理）</div>
+    <div>批准时间：<b>${c.issued}</b></div>
+    <div>签发单位：${COMPANY} 质量部</div>
+    <div style="color:#666;margin-top:6px">本证书由质量管理系统自动生成，检测数据源自已放行的正式质量数据库，不可手工修改。</div></div>
+   <div style="text-align:center">${qrSvg(c.no,104)}<div style="font-size:9.5px;color:#555;margin-top:3px">扫码验真</div>
+    <div style="font-size:9px;color:#888">${c.no}</div></div></div>
+ </div>`;
+ h+=`<div class="hint noprint" style="margin-top:12px">原型说明：二维码为示意图案（依 COA 编号生成），正式版本将编码为验真页面链接；COA PDF 由服务端渲染并内嵌中文字体输出。</div>`;
+ return h;
+}
+function dlCoa(no){
+ const el=document.getElementById('coaDoc');
+ const html=el?el.outerHTML:'';
+ const css=document.querySelector('style').textContent;
+ const doc=`<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>${no}</title><style>${css}
+  body{background:#fff;padding:20px}</style></head><body>${html}</body></html>`;
+ const blob=new Blob([doc],{type:'text/html;charset=utf-8'});
+ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=no+'.html'; a.click();
+ addAudit({time:now(),user:ME.name,role:ME.role,act:'下载COA',target:no,old:'—',neu:'—',reason:''});
+ toast('COA 已下载：'+no,'ok');
+}
+function vCoaVerify(no){
+ pageTitle('COA 真伪验证','<span style="color:#7b8794">公开验真页面 · 不显示内部敏感数据</span>');
+ const c=no?COAS.find(x=>x.no===no):null;
+ let h=`<div class="searchbig" style="margin-top:20px"><h2>COA 真伪验证</h2>
+  <p>请输入 COA 编号或扫描证书二维码进行验证</p>
+  <div class="row"><input id="vfIn" value="${no||''}" placeholder="例如 COA-DCDA-2026-000239"><button class="btn pri" onclick="go('coa.verify',$('#vfIn').value.trim())">验 证</button></div></div>`;
+ if(no){
+  if(c){
+   const b=BATCHES.find(x=>x.code===c.batch);
+   h+=`<div class="card" style="max-width:680px;margin:22px auto"><h4 style="background:#e9f4ed;color:#2f7d4f">✓ 证书状态：真实有效</h4>
+    <div class="bd"><table class="dl">
+     <tr><td>产品名称</td><td><b>${c.product}</b></td></tr><tr><td>产品等级</td><td>${gradeTag(c.grade)}</td></tr>
+     <tr><td>生产批号</td><td class="mono">${c.batch}</td></tr><tr><td>COA 编号</td><td class="mono">${c.no}</td></tr>
+     <tr><td>签发日期</td><td class="mono">${c.issued.slice(0,10)}</td></tr><tr><td>复验日期</td><td class="mono">${c.retest}</td></tr>
+     <tr><td>签发单位</td><td>${COMPANY} 质量部</td></tr><tr><td>批次状态</td><td>${stTag(b?b.status:'已放行')}</td></tr></table>
+    <div class="hint g" style="margin-top:12px">本证书由 ${COMPANY} 质量管理系统签发，编号唯一且与放行批次一一对应。<br>
+     出于数据保密，验真页面不展示具体检测数值、化验员信息与内部控制限。</div></div></div>`;
+  }else h+=`<div class="card" style="max-width:680px;margin:22px auto"><h4 style="background:#fbeceb;color:#b3261e">✕ 未查询到该证书</h4>
+   <div class="bd"><div class="hint d">编号 <b class="mono">${no}</b> 在系统中不存在，请核对后重试；若确认编号无误，请联系 ${COMPANY} 质量部核实。</div></div></div>`;
+ }
+ return h;
+}
+function vCoaTpl(){
+ pageTitle('COA 模板管理');
+ const tpls=[
+  {n:'标准COA',d:'通用模板，显示全部已检项目',ps:'全部已勾选检验项目',use:COAS.length},
+  {n:'医药客户COA',d:'医药级客户专用，含三聚氰胺与浊度',ps:'外观/双氰胺/加热减量/灰分/钙/三聚氰胺/白度/熔点/浊度',use:0},
+  {n:'工业客户COA',d:'工业级简化模板',ps:'外观/双氰胺/加热减量/灰分/熔点',use:0},
+  {n:'电子级客户COA',d:'电子级专用，含抽滤黑渣与浊度',ps:'外观/双氰胺/加热减量/灰分/钙/白度/熔点/浊度/抽滤黑渣',use:0},
+  {n:'客户A（华东制药）COA',d:'按客户专用规格出具',ps:'依 CS-C001 V2.1',use:0}];
+ return `<div class="hint">后台可配置每个模板在 COA 上显示哪些参数。销售人员不可修改模板与检测结果。</div>
+ <div class="card"><h4>COA 模板</h4><div class="bd np"><table class="tb zebra"><thead><tr><th>模板名称</th><th>说明</th><th>显示参数</th><th class="num">已使用</th><th>状态</th><th>操作</th></tr></thead><tbody>
+ ${tpls.map(t=>`<tr><td><b>${t.n}</b></td><td>${t.d}</td><td style="font-size:11.5px">${t.ps}</td><td class="num">${t.use}</td>
+  <td>${badge('启用','t-ok')}</td><td><button class="btn sm" onclick="toast('模板编辑（原型演示）','')">编辑</button></td></tr>`).join('')}
+ </tbody></table></div></div>`;
+}
+
+/* ---------- 销售查询 ---------- */
+let SQ={code:'',res:null};
+function vSalesQuery(){
+ pageTitle(ME.role==='销售人员'?'批号查询':'批号查询 / 追溯');
+ const released=BATCHES.filter(b=>b.status==='已放行');
+ let h=`<div class="searchbig"><h2>产品批号查询</h2><p>请输入生产批号查询已放行批次的检测结果与质量证明书</p>
+  <div class="row"><input id="sqIn" value="${SQ.code}" placeholder="例如 NX-2026-S1-P020" onkeydown="if(event.key==='Enter')doQuery()"><button class="btn pri" onclick="doQuery()">查 询</button></div>
+  <div class="recent"><div class="t">最近已放行批次（点击快速查询）</div><div class="chipl">
+   ${released.slice(-10).reverse().map(b=>`<span onclick="SQ.code='${b.code}';doQuery()">${b.code}</span>`).join('')}</div></div></div>`;
+ if(SQ.res==='none')h+=`<div class="card" style="max-width:760px;margin:22px auto"><div class="bd">
+  <div class="hint d">未查询到批号 <b class="mono">${SQ.code}</b> 的已放行记录。<br>可能原因：① 批号输入有误；② 该批次尚未完成质量放行。<br>销售人员仅可查询<b>已放行</b>批次。</div></div></div>`;
+ else if(SQ.res){
+  const b=SQ.res, c=COAS.find(x=>x.batch===b.code), g=b.finalGrade||gradeOf(b.code), vals=reportVals(b.code);
+  h+=`<div class="card" style="margin-top:20px"><div class="infobar">
+   ${ib('产品',b.product)}${ib('批号',b.code)}${ib('产品等级',g)}${ib('生产日期',b.prodDate)}
+   ${ib('数量',b.qty+' 吨')}${ib('状态',b.status)}${ib('COA 编号',c?c.no:'—')}${ib('复验日期',c?c.retest:'—')}</div>
+   <div class="bd np"><table class="tb zebra"><thead><tr><th>序号</th><th>检验项目</th><th>规格要求</th><th class="num">检测结果</th><th>单位</th><th>检验方法</th><th>结论</th></tr></thead><tbody>
+   ${PARAMS.filter(p=>b.plan[p.code]&&p.coa).map((p,i)=>{const j=judge(p.code,vals[p.code],g);
+     return `<tr><td class="num">${i+1}</td><td><b>${p.name}</b><div style="font-size:10.5px;color:#7b8794">${p.en}</div></td>
+      <td class="mono">${specText(p.code,g)}</td><td class="num"><b>${p.dir==='text'?vals[p.code]:(j.rv!==undefined?j.rv.toFixed(p.dg):'—')}</b></td>
+      <td>${p.unit||'—'}</td><td style="font-size:11.5px">${p.method}</td><td>${j.v==='fail'?badge('不合格','t-bad'):badge('合格','t-ok')}</td></tr>`;}).join('')}
+   </tbody></table></div>
+   <div class="bd" style="display:flex;gap:8px;justify-content:flex-end;border-top:1px solid #eef1f5">
+    ${c?`<button class="btn" onclick="go('coa.view','${c.no}')">查看 COA</button>
+     <button class="btn" onclick="go('coa.view','${c.no}')">打印 COA</button>
+     <button class="btn pri" onclick="go('coa.view','${c.no}');setTimeout(()=>dlCoa('${c.no}'),200)">下载 COA</button>`:'<span style="color:#7b8794">该批次暂无 COA</span>'}</div></div>
+   <div class="hint" style="max-width:100%">显示的检测结果为<b>修约后的 COA 报告值</b>，与正式质量证明书一致。销售人员不可修改任何质量数据。</div>`;
+ }
+ return h;
+}
+function doQuery(){
+ const v=($('#sqIn')?$('#sqIn').value.trim():SQ.code)||SQ.code;
+ SQ.code=v;
+ const b=BATCHES.find(x=>x.code.toUpperCase()===v.toUpperCase());
+ if(!b||(ME.role==='销售人员'&&b.status!=='已放行')){ SQ.res='none'; }
+ else SQ.res=b;
+ addAudit({time:now(),user:ME.name,role:ME.role,act:'批号查询',target:v,old:'—',neu:SQ.res==='none'?'未找到':'查询成功',reason:''});
+ render();
+}
+function vSalesCoa(){
+ pageTitle('COA 下载');
+ return `<div class="card"><h4>可下载的 COA（仅已放行批次）</h4>
+ <div class="toolbar"><input placeholder="搜索批号 / COA 编号" oninput="filterTb('tb_sc',this.value)" style="width:250px"></div>
+ <div class="tbwrap"><table class="tb zebra" id="tb_sc"><thead><tr><th>批号</th><th>COA 编号</th><th>产品</th><th>等级</th><th>生产日期</th><th>复验日期</th><th>签发时间</th><th>操作</th></tr></thead><tbody>
+ ${COAS.slice().reverse().map(c=>{const b=BATCHES.find(x=>x.code===c.batch);
+  return `<tr><td class="mono">${c.batch}</td><td class="mono">${c.no}</td><td>${c.product}</td><td>${gradeTag(c.grade)}</td>
+  <td class="mono">${b?b.prodDate:''}</td><td class="mono">${c.retest}</td><td class="mono" style="font-size:11.5px">${c.issued}</td>
+  <td><button class="btn sm" onclick="go('coa.view','${c.no}')">查看</button>
+   <button class="btn sm pri" onclick="go('coa.view','${c.no}');setTimeout(()=>dlCoa('${c.no}'),200)">下载</button></td></tr>`;}).join('')}
+ </tbody></table></div></div>`;
+}
+let SMATCH='C001';
+function vSalesMatch(){
+ pageTitle('客户适配查询','<span style="color:#7b8794">按客户专用规格反查可发货批次</span>');
+ const c=CUSTOMERS.find(x=>x.id===SMATCH);
+ const rel=BATCHES.filter(b=>b.status==='已放行');
+ const rows=rel.map(b=>({b,m:custMatch(b.code,c)}));
+ const okN=rows.filter(r=>r.m.ok).length;
+ return `<div class="card"><div class="toolbar">
+  <label>选择客户</label><select onchange="SMATCH=this.value;render()">${CUSTOMERS.map(x=>`<option value="${x.id}" ${SMATCH===x.id?'selected':''}>${x.name}</option>`).join('')}</select>
+  <span style="color:#7b8794;font-size:12px">要求等级 ${c.grade} ｜ 规格版本 ${c.specver}</span>
+  <span style="margin-left:auto"><b style="color:#2f7d4f">${okN}</b> / ${rel.length} 个已放行批次符合该客户规格</span></div>
+ <div class="bd np"><table class="tb zebra"><thead><tr><th>批号</th><th>生产日期</th><th>系统判级</th><th>数量</th><th>适配结果</th><th>不符合项</th><th>COA</th></tr></thead><tbody>
+ ${rows.map(r=>`<tr class="${r.m.ok?'':''}"><td class="mono">${r.b.code}</td><td class="mono">${r.b.prodDate}</td>
+  <td>${gradeTag(r.b.finalGrade||gradeOf(r.b.code))}</td><td class="num">${r.b.qty} 吨</td>
+  <td>${r.m.ok?badge('✓ 可供货','t-ok'):badge('✕ 不符合','t-bad')}</td>
+  <td style="font-size:11.5px">${r.m.rows.filter(x=>x.st!=='符合').map(x=>`${x.name} ${x.val===null?'缺项':x.val+x.unit}(要求${x.lim})`).join('；')||'—'}</td>
+  <td>${(()=>{const cc=COAS.find(x=>x.batch===r.b.code);return cc?`<button class="btn sm" onclick="go('coa.view','${cc.no}')">COA</button>`:'—';})()}</td></tr>`).join('')}
+ </tbody></table></div></div>
+ <div class="hint">客户规格要求：${Object.keys(c.limits).map(k=>`${P(k).name} ${P(k).dir==='ge'?'≥':'≤'}${c.limits[k]}${P(k).unit}`).join(' ｜ ')}</div>`;
+}
+function vSalesHelp(){
+ pageTitle('使用说明');
+ return `<div class="card"><h4>销售人员使用说明</h4><div class="bd">
+ <div class="hint">销售模块遵循核心原则：<b>销售只能看到已经正式放行的数据</b>。</div>
+ <table class="tb"><thead><tr><th>功能</th><th>说明</th></tr></thead><tbody>
+ <tr><td><b>批号查询</b></td><td>输入生产批号（如 NX-2026-S1-P020），查看该批次的产品等级、检测结果与结论。未放行批次查询不到。</td></tr>
+ <tr><td><b>COA 查看 / 下载 / 打印</b></td><td>已放行批次自动生成唯一编号的 COA，可直接查看、下载与打印，无需联系质量部。</td></tr>
+ <tr><td><b>客户适配查询</b></td><td>选择客户后，系统按该客户的专用规格自动比对全部已放行批次，直接列出「可供货」的批号。</td></tr>
+ <tr><td><b>COA 验真</b></td><td>客户可通过 COA 上的二维码或编号自助验证证书真伪。</td></tr></tbody></table>
+ <div class="hint w" style="margin-top:12px">销售人员<b>不可</b>：查看未放行批次的检测结果、修改任何质量数据或 COA、查看 OOS 调查详情与内部控制限、执行产品放行。</div></div></div>`;
+}
+
+/* ---------- 规格管理 ---------- */
+function vSpecMatrix(){
+ pageTitle('产品规格矩阵','<span style="color:#7b8794">'+SPECV.id+' '+SPECV.ver+' · 来源：'+FORMNO+'</span>');
+ return `<div class="grid g5" style="margin-bottom:12px">
+  ${kpi('规格编号',SPECV.id,'双氰胺产品规格','m')}${kpi('当前版本',SPECV.ver,SPECV.status,'g')}
+  ${kpi('生效日期',SPECV.from,'至 '+SPECV.to,'m')}${kpi('产品等级',GRADES.length,'个等级','m')}${kpi('检验项目',PARAMS.length,'项（基本9+选择4）','m')}</div>
+ <div class="card"><h4>双氰胺规格矩阵（6 等级 × 13 项目）<span class="rt">
+   <span style="font-weight:400;color:#7b8794;font-size:11.5px">"/" = 该等级不检测</span>
+   <button class="btn sm" onclick="exportCSV('tb_spec','双氰胺规格矩阵')">导出 CSV</button>
+   ${can(ME,'specEdit')?'<button class="btn sm pri" onclick="toast(\'规格变更需走版本审批流程（原型演示）\',\'\')">发起规格变更</button>':''}</span></h4>
+ <div class="tbwrap" style="max-height:none"><table class="tb zebra" id="tb_spec"><thead><tr>
+  <th>序</th><th>检验项目</th><th>单位</th><th>判定</th>${GRADES.map(g=>`<th class="num">${g}</th>`).join('')}<th>检测方法</th><th class="num">标准时长</th></tr></thead><tbody>
+ ${PARAMS.map(p=>`<tr><td class="mono">${p.no}</td><td><b>${p.name}</b><div style="font-size:10.5px;color:#7b8794">${p.en}</div></td>
+  <td>${p.unit||'—'}</td><td style="font-size:11.5px">${({ge:'≥ 下限',le:'≤ 上限',range:'区间',text:'定性'})[p.dir]}</td>
+  ${GRADES.map(g=>{const s=SPEC[p.code][g];
+   return `<td class="num" style="${s===null?'color:#b9c0c9':''}">${s===null?'/':(p.dir==='text'?s:(Array.isArray(s)?s[0]+'–'+s[1]:Number(s).toFixed(p.dg)))}</td>`;}).join('')}
+  <td style="font-size:11.5px">${p.method}</td><td class="num">${p.dur} h</td></tr>`).join('')}
+ </tbody></table></div></div>
+ <div class="card"><h4>内部预警值（系统默认，可逐项修改）</h4><div class="bd np">
+ <table class="tb"><thead><tr><th>检验项目</th>${GRADES.map(g=>`<th class="num">${g}</th>`).join('')}<th>默认规则</th></tr></thead><tbody>
+ ${PARAMS.filter(p=>p.dir==='le'||p.dir==='ge').map(p=>`<tr><td><b>${p.name}</b></td>
+  ${GRADES.map(g=>{const w=warnOf(p.code,g);return `<td class="num" style="${w===null?'color:#b9c0c9':'color:#a76a00'}">${w===null?'/':w}</td>`;}).join('')}
+  <td style="font-size:11.5px">${p.dir==='le'?'上限型：限值 × 0.80':'下限型：限值 + '+(WARNDELTA[p.code]||0)}</td></tr>`).join('')}
+ </tbody></table></div>
+ <div class="bd"><div class="hint w">预警值当前为系统默认推算值（贵司暂未指定）。建议在积累 3 个月过程数据后，改为按 <b>均值 ± 2σ</b> 设定，使预警更贴合实际过程能力。</div></div></div>`;
+}
+function vSpecParam(){
+ pageTitle('检验项目与检测方法');
+ return `<div class="hint">检验项目为独立主数据，可增删改；系统不将规格写死在代码中。<b>基本项 1–9</b> 默认必检，<b>选择项 10–13</b> 按客户要求在样品登记时勾选。</div>
+ <div class="card"><h4>检验项目主数据（${PARAMS.length} 项）<span class="rt">
+  ${can(ME,'specEdit')?'<button class="btn sm pri" onclick="toast(\'新增检验项目（原型演示）\',\'\')">＋ 新增项目</button>':''}
+  <button class="btn sm" onclick="exportCSV('tb_par','检验项目主数据')">导出 CSV</button></span></h4>
+ <div class="tbwrap" style="max-height:none"><table class="tb zebra" id="tb_par"><thead><tr>
+  <th>序</th><th>项目名称</th><th>英文名称</th><th>代码</th><th>单位</th><th>数据类型</th><th>判定方向</th><th>检测方法</th><th>检测仪器</th>
+  <th class="num">标准时长</th><th class="num">修约位数</th><th>类别</th><th>是否必检</th><th>COA显示</th><th>参与趋势</th></tr></thead><tbody>
+ ${PARAMS.map(p=>`<tr><td class="mono">${p.no}</td><td><b>${p.name}</b></td><td style="font-size:11.5px;color:#7b8794">${p.en}</td>
+  <td class="mono">${p.code}</td><td>${p.unit||'—'}</td><td>${p.dir==='text'?'文本/枚举':'数值'}</td>
+  <td>${({ge:'≥ 下限型',le:'≤ 上限型',range:'区间型',text:'定性'})[p.dir]}</td>
+  <td>${p.method}</td><td class="mono">${p.instr}</td><td class="num">${p.dur} h</td><td class="num">${p.dir==='text'?'—':p.dg}</td>
+  <td>${p.base?badge('基本项','t-info'):badge('选择项','t-mute')}</td>
+  <td>${p.must?badge('必检','t-ok'):badge('可选','t-mute')}</td>
+  <td>${p.coa?'✓':'—'}</td><td>${p.trend?'✓':'—'}</td></tr>`).join('')}
+ </tbody></table></div></div>
+ <div class="card"><h4>标准检测时间与排产</h4><div class="bd">
+  ${barChart({h:250,dg:2,data:PARAMS.slice().sort((a,b)=>b.dur-a.dur).map(p=>({x:p.name.slice(0,4),y:p.dur,lab:p.dur+'h',
+   c:p.dur>=3?'#b3261e':p.dur>=1?'#a76a00':'#1f5fa8',tip:p.name+'\n'+p.dur+' h\n'+p.method}))})}
+  <div class="hint">全项并行检测的<b>关键路径 = 加热减量 4.0 h</b>。系统据此计算每批预计完成时间与放行周期 KPI；实际耗时超标准 1.5 倍时向主任预警。</div>
+  <div class="hint w">上述标准时长依据贵司手绘检验流程整理，个别项目字迹辨识存在不确定，可在本页逐项校正后生效。</div></div></div>`;
+}
+function vSpecCust(){
+ pageTitle('客户专用规格');
+ return `<div class="hint">支持「客户 + 产品 + 等级 + 规格版本」四维绑定。同一批次可同时比对多个客户规格。</div>
+ <div class="card"><h4>客户规格清单</h4><div class="bd np"><table class="tb zebra"><thead><tr>
+  <th>客户编号</th><th>客户名称</th><th>要求等级</th><th>规格版本</th><th>专用限值</th><th class="num">当前可供货批次</th><th>操作</th></tr></thead><tbody>
+ ${CUSTOMERS.map(c=>{const okN=BATCHES.filter(b=>b.status==='已放行'&&custMatch(b.code,c).ok).length;
+  return `<tr><td class="mono">${c.id}</td><td><b>${c.name}</b></td><td>${gradeTag(c.grade)}</td><td class="mono">${c.specver}</td>
+  <td style="font-size:11.5px">${Object.keys(c.limits).map(k=>`${P(k).name} ${P(k).dir==='ge'?'≥':'≤'}${c.limits[k]}${P(k).unit}`).join('；')}</td>
+  <td class="num"><b>${okN}</b></td><td><button class="btn sm" onclick="SMATCH='${c.id}';go('sales.match')">适配分析</button></td></tr>`;}).join('')}
+ </tbody></table></div></div>
+ <div class="card"><h4>客户适配矩阵（全部已放行批次 × 全部客户）</h4><div class="tbwrap"><table class="tb zebra"><thead><tr>
+  <th>批号</th><th>系统判级</th>${CUSTOMERS.map(c=>`<th>${c.short}<div style="font-size:10px;font-weight:400;color:#7b8794">${c.specver}</div></th>`).join('')}</tr></thead><tbody>
+ ${BATCHES.filter(b=>b.status==='已放行').slice(-15).reverse().map(b=>`<tr><td class="mono">${b.code}</td><td>${gradeTag(b.finalGrade||gradeOf(b.code))}</td>
+  ${CUSTOMERS.map(c=>{const m=custMatch(b.code,c);return `<td>${m.ok?'<span class="tag t-ok">符合</span>':'<span class="tag t-bad">不符合</span>'}</td>`;}).join('')}</tr>`).join('')}
+ </tbody></table></div></div>`;
+}
+function vSpecVer(){
+ pageTitle('规格版本管理');
+ return `<div class="hint">历史批次<b>永久对应其当时使用的规格版本</b>，新版本不覆盖历史批次判定结果。</div>
+ <div class="card"><h4>规格版本</h4><div class="bd np"><table class="tb"><thead><tr>
+  <th>规格编号</th><th>产品</th><th>版本</th><th>生效日期</th><th>失效日期</th><th>批准人</th><th>批准日期</th><th>状态</th><th class="num">关联批次</th><th>操作</th></tr></thead><tbody>
+ <tr><td class="mono">${SPECV.id}</td><td>双氰胺</td><td><b>${SPECV.ver}</b></td><td class="mono">${SPECV.from}</td><td class="mono">${SPECV.to}</td>
+  <td>${SPECV.by}</td><td class="mono">${SPECV.at}</td><td>${badge(SPECV.status,'t-ok')}</td><td class="num">${BATCHES.length}</td>
+  <td><button class="btn sm" onclick="go('spec.matrix')">查看矩阵</button></td></tr>
+ <tr style="opacity:.6"><td class="mono">DCDA-PH-001</td><td>双氰胺（医药级客户专用）</td><td>V1.0</td><td class="mono">2025-01-01</td><td class="mono">2025-12-31</td>
+  <td>王秀英</td><td class="mono">2024-12-15</td><td>${badge('已失效','t-mute')}</td><td class="num">0</td><td>—</td></tr>
+ </tbody></table></div></div>
+ <div class="card"><h4>规格变更流程</h4><div class="bd">
+  <div class="stepper"><div class="sp done"><i></i>提出变更</div><div class="sp done"><i></i>影响评估</div><div class="sp on"><i></i>QC&QA经理批准</div>
+   <div class="sp"><i></i>设定生效日期</div><div class="sp"><i></i>新版本生效</div><div class="sp"><i></i>旧版本归档</div></div>
+  <div class="hint">规格变更须电子签名，变更记录进入审计追踪，且不可删除。历史批次继续按其绑定的旧版本判定。</div></div></div>`;
+}
+
+/* ---------- 检验记录 / 复检任务 ---------- */
+function vTestRec(){
+ pageTitle('检验记录','<span style="color:#7b8794">全部检测结果原始记录（含多轮次）</span>');
+ return `<div class="card"><h4>检测结果记录（${RESULTS.length} 条）<span class="rt">
+  <button class="btn sm" onclick="exportCSV('tb_rec','检验记录')">导出 CSV</button></span></h4>
+ <div class="toolbar"><input placeholder="搜索批号 / 项目 / 化验员" oninput="filterTb('tb_rec',this.value)" style="width:250px">
+  <span style="margin-left:auto;color:#7b8794;font-size:12px">检测结果不可删除；更正与复检以新轮次追加保存</span></div>
+ <div class="tbwrap"><table class="tb zebra" id="tb_rec"><thead><tr><th>记录号</th><th>批号</th><th>检验项目</th><th class="num">结果</th><th>单位</th>
+  <th>轮次</th><th>类型</th><th>报告值</th><th>化验员</th><th>日期</th><th>仪器</th><th>方法</th><th>关联OOS</th><th>备注</th></tr></thead><tbody>
+ ${RESULTS.slice().reverse().slice(0,400).map(r=>{const p=P(r.code);
+  return `<tr style="${r.round>1?'background:#fffdf5':''}"><td class="mono">${r.id}</td><td class="mono">${r.batch}</td><td>${p.name}</td>
+  <td class="num"><b>${p.dir==='text'?r.raw:Number(r.raw).toFixed(p.dgShow)}</b></td><td>${p.unit||'—'}</td>
+  <td class="num">${r.round}</td><td>${r.round>1?badge(r.type,'t-warn'):badge(r.type,'t-mute')}</td>
+  <td>${r.reportable?badge('是','t-ok'):badge('保留','t-mute')}</td><td>${r.analyst}</td><td class="mono">${r.date}</td>
+  <td class="mono" style="font-size:11px">${r.instr}</td><td style="font-size:11px">${r.method}</td>
+  <td class="mono" style="font-size:11px">${r.oos||'—'}</td><td style="font-size:11px">${r.note||'—'}</td></tr>`;}).join('')}
+ </tbody></table></div></div>`;
+}
+function vRetest(){
+ pageTitle('复检任务');
+ const list=BATCHES.filter(b=>b.status==='复检中');
+ const rec=RESULTS.filter(r=>r.round>1);
+ let h=list.length?`<div class="card"><h4>复检中的批次（${list.length}）</h4><div class="bd np"><table class="tb"><thead><tr>
+  <th>批号</th><th>目标等级</th><th>化验员</th><th>状态</th><th>操作</th></tr></thead><tbody>
+  ${list.map(b=>`<tr><td class="mono">${b.code}</td><td>${gradeTag(b.targetGrade)}</td><td>${b.analyst}</td><td>${stTag(b.status)}</td>
+   <td><button class="btn sm pri" onclick="go('batch','${b.code}')">处理</button></td></tr>`).join('')}</tbody></table></div></div>`
+  :'<div class="hint">当前没有进行中的复检任务。</div>';
+ h+=`<div class="card"><h4>历史复检 / 更正记录（${rec.length}）<span class="rt"><span style="font-weight:400;color:#7b8794;font-size:11.5px">首检原始值均完整保留</span></span></h4>
+ <div class="bd np"><table class="tb zebra"><thead><tr><th>批号</th><th>检验项目</th><th class="num">首检值</th><th class="num">本轮值</th><th>轮次</th><th>类型</th><th>检验人</th><th>日期</th><th>关联OOS</th><th>说明</th></tr></thead><tbody>
+ ${rec.map(r=>{const p=P(r.code); const first=RESULTS.find(x=>x.batch===r.batch&&x.code===r.code&&x.round===1);
+  return `<tr><td class="mono">${r.batch}</td><td>${p.name}</td><td class="num" style="color:#b3261e"><b>${first?Number(first.raw).toFixed(p.dgShow):'—'}</b></td>
+  <td class="num" style="color:#2f7d4f"><b>${Number(r.raw).toFixed(p.dgShow)}</b></td><td class="num">${r.round}</td><td>${badge(r.type,'t-warn')}</td>
+  <td>${r.analyst}</td><td class="mono">${r.date}</td><td class="mono">${r.oos||'—'}</td><td style="font-size:11.5px">${r.note||'—'}</td></tr>`;}).join('')}
+ </tbody></table></div></div>`;
+ return h;
+}
+
+/* ---------- 审计追踪 ---------- */
+function vAudit(){
+ pageTitle('审计追踪','<span style="color:#7b8794">只读记录 · 任何角色均不可修改或删除</span>');
+ const acts=Array.from(new Set(AUDIT.map(a=>a.act)));
+ return `<div class="hint d"><b>数据完整性声明：</b>审计追踪为只读日志。任何普通用户（包括 QC&QA 经理）都不能修改、删除或覆盖审计记录。
+  检测结果、审计日志、放行记录、OOS 与 COA 历史记录均<b>禁止物理删除</b>。</div>
+ <div class="grid g4" style="margin-bottom:12px">
+  ${kpi('审计记录总数',AUDIT.length,'条','')}${kpi('数据更正',AUDIT.filter(a=>a.act==='数据更正').length,'次（原值全部保留）','w')}
+  ${kpi('电子签名',AUDIT.filter(a=>a.sign).length,'次关键操作','g')}${kpi('放行操作',AUDIT.filter(a=>a.act==='批准放行').length,'次','g')}</div>
+ <div class="card"><h4>审计日志<span class="rt"><button class="btn sm" onclick="exportCSV('tb_aud','审计追踪')">导出 CSV</button></span></h4>
+ <div class="toolbar"><input placeholder="搜索用户 / 对象 / 原因" oninput="filterTb('tb_aud',this.value)" style="width:230px">
+  <label>操作类型</label><select onchange="filterTb('tb_aud',this.value==='全部'?'':this.value)"><option>全部</option>${acts.map(a=>`<option>${a}</option>`).join('')}</select>
+  <span style="margin-left:auto;color:#7b8794;font-size:12px">共 ${AUDIT.length} 条</span></div>
+ <div class="tbwrap"><table class="tb zebra" id="tb_aud"><thead><tr><th>时间</th><th>用户</th><th>角色</th><th>操作类型</th><th>对象</th>
+  <th>原始值</th><th>修改值</th><th>原因</th><th>IP 地址</th><th>设备</th><th>电子签名</th></tr></thead><tbody>
+ ${AUDIT.slice().sort((a,b)=>b.time.localeCompare(a.time)).map(a=>`<tr><td class="mono" style="font-size:11.5px">${a.time}</td><td>${a.user}</td>
+  <td style="font-size:11.5px">${a.role}</td><td><b>${a.act}</b></td><td class="mono" style="font-size:11.5px">${a.target}</td>
+  <td class="mono" style="${a.act==='数据更正'?'color:#b3261e':''}">${a.old}</td><td class="mono" style="${a.act==='数据更正'?'color:#2f7d4f':''}">${a.neu}</td>
+  <td style="font-size:11.5px">${a.reason||'—'}</td><td class="mono" style="font-size:11px">${a.ip}</td><td style="font-size:11px">${a.dev}</td>
+  <td>${a.sign?badge('已签名','t-ok'):'—'}</td></tr>`).join('')}
+ </tbody></table></div></div>`;
+}
+
+/* ---------- 用户与权限 ---------- */
+function vUsers(){
+ pageTitle('用户与权限');
+ const funcs=[['输入检测结果','entry'],['修改草稿','entry'],['修改已提交结果','correct'],['删除检测结果',null],
+  ['审核结果','review'],['最终放行','release'],['OOS 调查','oos'],['OOS 最终决定','oosFinal'],['修改规格','specEdit'],
+  ['查看趋势/SPC','trend'],['查询已放行批次','query'],['下载 COA','coaDl'],['用户管理','users'],['审计追踪','audit']];
+ const roles=['化验员','化验室主任','QC&QA经理','销售人员'];
+ return `<div class="card"><h4>用户列表<span class="rt">${can(ME,'users')?'<button class="btn sm pri" onclick="toast(\'新增用户（原型演示）\',\'\')">＋ 新增用户</button>':''}</span></h4>
+ <div class="bd np"><table class="tb zebra"><thead><tr><th>姓名</th><th>工号</th><th>登录名</th><th>部门</th><th>职务</th><th>角色</th><th>手机</th><th>邮箱</th><th>状态</th><th>创建日期</th><th>最后登录</th><th>操作</th></tr></thead><tbody>
+ ${USERS.map(u=>`<tr><td><b>${u.name}</b></td><td class="mono">${u.emp}</td><td class="mono">${u.login}</td><td>${u.dept}</td><td>${u.post}</td>
+  <td>${badge(u.role,'t-info')}</td><td class="mono" style="font-size:11.5px">${u.phone}</td><td style="font-size:11.5px">${u.email}</td>
+  <td>${badge(u.status,u.status==='正常'?'t-ok':'t-mute')}</td><td class="mono">${u.created}</td><td class="mono" style="font-size:11.5px">${u.last}</td>
+  <td>${can(ME,'users')?`<button class="btn sm" onclick="toast('编辑用户 ${u.name}（原型演示）','')">编辑</button>`:'—'}</td></tr>`).join('')}
+ </tbody></table></div></div>
+ <div class="card"><h4>角色权限矩阵</h4><div class="bd np"><table class="tb"><thead><tr><th>功能</th>${roles.map(r=>`<th class="num">${r}</th>`).join('')}</tr></thead><tbody>
+ ${funcs.map(f=>`<tr><td><b>${f[0]}</b></td>${roles.map(r=>{
+   const y=f[1]?PERM[r].includes(f[1]):false;
+   return `<td class="num" style="color:${y?'#2f7d4f':'#b9c0c9'};font-weight:600">${y?'是':'否'}</td>`;}).join('')}</tr>`).join('')}
+ </tbody></table></div>
+ <div class="bd"><div class="hint d"><b>强制业务规则（代码层校验，非仅界面隐藏）：</b><br>
+  ① 审核人 ≠ 录入人 —— 主任本人录入的数据由 QC&QA 经理审核；<br>
+  ② 放行人 ≠ 审核人 —— 避免自审自放；<br>
+  ③ 任何角色（含 QC&QA 经理）不可物理删除 TestResult / AuditLog / Release / OOS / COA；<br>
+  ④ 销售仅可读已放行数据，且仅见修约后的 COA 报告值。</div></div></div>`;
+}
+function vSettings(){
+ pageTitle('系统设置');
+ return `<div class="grid g2">
+ <div class="card"><h4>判定与修约规则</h4><div class="bd">
+  <table class="dl"><tr><td>判定方法</td><td><b>GB/T 8170 修约值比较法</b></td></tr>
+  <tr><td>修约方式</td><td>四舍六入五成双</td></tr>
+  <tr><td>修约位数</td><td>按检验项目逐项配置（见检验项目主数据）</td></tr>
+  <tr><td>COA 显示值</td><td>修约后判定值</td></tr>
+  <tr><td>趋势/SPC 用值</td><td>原始录入值（不修约）</td></tr></table>
+  <div class="hint" style="margin-top:10px">示例：双氰胺含量规格 ≥99.70%，实测 99.6951% → 修约至 2 位为 <b>99.70</b> → <b>判定合格</b>。</div></div></div>
+ <div class="card"><h4>SPC 与统计设置</h4><div class="bd">
+  <table class="dl"><tr><td>控制图类型</td><td>I-MR（每批单一终值）；有平行样时可切换 X̄-R</td></tr>
+  <tr><td>控制限</td><td>UCL/LCL = x̄ ± 2.66 × MR̄</td></tr>
+  <tr><td>判异准则</td><td>Nelson 规则 1 / 2 / 3 / 5 / 6（可勾选启用）</td></tr>
+  <tr><td>过程能力</td><td>单侧规格仅算 CPU 或 CPL；双侧规格才算 Cp</td></tr>
+  <tr><td>移动平均窗口</td><td>5 点</td></tr></table></div></div>
+ <div class="card"><h4>OOS 判定规则</h4><div class="bd"><table class="tb"><thead><tr><th>情形</th><th>系统响应</th></tr></thead><tbody>
+  <tr><td>达到目标等级</td><td>${badge('合格','t-ok')} 正常放行</td></tr>
+  <tr><td>未达目标等级但满足更低等级</td><td>${badge('降级建议','t-warn')} 非 OOS，走降级审批</td></tr>
+  <tr><td>在合格范围内但超内部预警线</td><td>${badge('预警','t-warn')} 不阻断流程，进趋势告警</td></tr>
+  <tr><td>未达最低等级或客户专用规格</td><td>${badge('真 OOS','t-bad')} 触发调查流程</td></tr></tbody></table></div></div>
+ <div class="card"><h4>系统信息</h4><div class="bd"><table class="dl">
+  <tr><td>系统名称</td><td>${APPNAME}</td></tr><tr><td>子系统</td><td>${APPSUB}</td></tr>
+  <tr><td>版本</td><td>V1.0（第一期原型）</td></tr><tr><td>记录表单</td><td class="mono">${FORMNO}</td></tr>
+  <tr><td>产品</td><td>双氰胺 Dicyandiamide（数据模型支持扩展其他产品）</td></tr>
+  <tr><td>数据留存</td><td>质量数据禁止物理删除，仅支持 Soft Delete / Archived</td></tr></table>
+  <div class="hint w" style="margin-top:10px">原型说明：本版本数据保存在浏览器内存中，刷新页面会重置为初始演示数据。生产版本将采用 PostgreSQL + Prisma 持久化，审计日志由服务端写入。</div></div></div>
+ </div>`;
+}
+
+/* ============================================================
+   路由
+   ============================================================ */
+function render(){
+ markNav();
+ const R={
+  'home':vHome,
+  'sample.reg':vSampleReg,'sample.pending':vSamplePending,'sample.retain':vRetain,'sample.hist':vSampleHist,
+  'test.my':()=>vTasks(true),'test.all':()=>vTasks(false),'test.entry':()=>vEntry(ARG),'test.rec':vTestRec,'test.retest':vRetest,
+  'batch':()=>vBatch(ARG),
+  'review.pending':()=>vReview('pending'),'review.done':()=>vReview('done'),'review.reject':()=>vReview('reject'),
+  'release.pending':()=>vRelease('pending'),'release.done':()=>vRelease('done'),'release.bad':()=>vRelease('bad'),
+  'oos.list':vOOS,'oos.view':()=>vOOSView(ARG),'oos':vOOS,
+  'qa.overview':vOverview,'qa.trend':vTrend,'qa.spc':vSPC,'spc':vSPC,'qa.corr':vCorr,'qa.shift':vShift,'qa.month':vMonth,
+  'coa.list':vCoaList,'coa':vCoaList,'coa.view':()=>vCoaView(ARG),'coa.verify':()=>vCoaVerify(ARG),'coa.tpl':vCoaTpl,
+  'sales.query':vSalesQuery,'sales.coa':vSalesCoa,'sales.match':vSalesMatch,'sales.help':vSalesHelp,
+  'spec.matrix':vSpecMatrix,'spec':vSpecMatrix,'spec.param':vSpecParam,'spec.cust':vSpecCust,'spec.ver':vSpecVer,
+  'audit':vAudit,'users':vUsers,'settings':vSettings,
+  'mytask':()=>vTasks(true),'review':()=>vReview('pending'),'release':()=>vRelease('pending')
+ };
+ const f=R[ROUTE]||vHome;
+ try{ $('#page').innerHTML=f(); }
+ catch(e){ $('#page').innerHTML='<div class="empty">页面渲染出错：'+esc(e.message)+'</div>'; console.error(e); }
+}
+/* ============================================================
+   启动
+   ============================================================ */
+function userMenu(){
+ modal({title:'当前用户',body:`<div style="display:flex;gap:14px;align-items:center;margin-bottom:14px">
+   <div class="uav" style="width:44px;height:44px;font-size:16px">${ME.name.replace(/\s/g,'').slice(-2)}</div>
+   <div><div style="font-size:16px;font-weight:600">${ME.name}</div><div style="color:#7b8794;font-size:12px">${ME.role} · ${ME.dept}</div></div></div>
+  <table class="dl"><tr><td>工号</td><td class="mono">${ME.emp}</td></tr><tr><td>登录名</td><td class="mono">${ME.login}</td></tr>
+   <tr><td>职务</td><td>${ME.post}</td></tr><tr><td>手机</td><td class="mono">${ME.phone}</td></tr>
+   <tr><td>邮箱</td><td>${ME.email}</td></tr><tr><td>最后登录</td><td class="mono">${ME.last}</td></tr></table>
+  <div class="hint" style="margin-top:12px">演示提示：可退出后使用其他角色账号登录，体验 化验员 → 主任 → 经理 → 销售 的完整流转。</div>`,
+  footer:`<button class="btn" onclick="closeModal()">关闭</button><button class="btn dgr" onclick="closeModal();logout()">退出登录</button>`});
+}
+
+(function boot(){
+ buildData();
+ // 计算最终等级并生成已放行批次的 COA
+ BATCHES.forEach(b=>{ if(b.status==='已放行') b.finalGrade=gradeOf(b.code)||b.targetGrade; });
+ genCOA();
+ renderLogin();
+})();
+</script>
+</body>
+</html>

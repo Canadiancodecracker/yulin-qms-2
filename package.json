@@ -1,0 +1,43 @@
+{
+  "name": "yulin-qms",
+  "version": "1.0.0",
+  "private": true,
+  "description": "煜林质量管理平台 — 双氰胺 QC&QA 质量数据管理系统",
+  "scripts": {
+    "setup": "prisma generate && prisma db push --skip-generate && npm run db:seed",
+    "dev": "next dev",
+    "build": "prisma generate && next build",
+    "start": "next start",
+    "db:push": "prisma db push",
+    "db:seed": "tsx prisma/seed.ts",
+    "db:reset": "node -e \"require('fs').rmSync('prisma/dev.db',{force:true})\" && prisma db push --skip-generate && npm run db:seed",
+    "db:studio": "prisma studio",
+    "test": "vitest run",
+    "verify": "tsx scripts/verify.ts",
+    "db:postgres": "node -e \"require('fs').copyFileSync('prisma/schema.postgres.prisma','prisma/schema.prisma');console.log('已切换到 PostgreSQL，请修改 .env 中的 DATABASE_URL 后执行 npm run setup')\""
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "5.22.0",
+    "bcryptjs": "2.4.3",
+    "jose": "5.9.6",
+    "next": "^14.2.35",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "2.4.6",
+    "@types/node": "20.17.6",
+    "@types/react": "18.3.12",
+    "@types/react-dom": "18.3.1",
+    "autoprefixer": "10.4.20",
+    "postcss": "8.4.49",
+    "prisma": "5.22.0",
+    "tailwindcss": "3.4.15",
+    "tsx": "4.19.2",
+    "typescript": "5.6.3",
+    "vitest": "2.1.5"
+  }
+}

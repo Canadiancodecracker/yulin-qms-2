@@ -1,0 +1,20 @@
+version: "3.9"
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: yulin-qms-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: qms
+      POSTGRES_PASSWORD: qms_password
+      POSTGRES_DB: yulin_qms
+      TZ: Asia/Shanghai
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U qms -d yulin_qms"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+volumes:
+  pgdata:
