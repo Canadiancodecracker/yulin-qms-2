@@ -1,0 +1,79 @@
+# ============================================================
+#  煜林质量管理平台 —— 生产部署（阿里云 ECS / 厂内服务器通用）
+#
+#  启动：docker compose -f docker-compose.prod.yml up -d --build
+#  查看：docker compose -f docker-compose.prod.yml logs -f app
+#  停止：docker compose -f docker-compose.prod.yml down
+#        （down 不会删数据，数据在 pgdata 卷里）
+#
+#  配置全部来自同目录的 .env.production —— 从 .env.production.example 复制。
+# ============================================================
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: yulin-qms-db
+    restart: always
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME}
+      TZ: Asia/Shanghai
+      # 中文排序与比较，影响 order by 姓名之类
+      LANG: C.UTF-8
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./backups:/backups
+    # 数据库端口刻意不映射到宿主机 —— 只有同一 compose 网络内的 app 能连。
+    # 需要用 pgAdmin/DBeaver 连的话，走 SSH 隧道，别把 5432 暴露到网上。
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    container_name: yulin-qms-app
+    restart: always
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@db:5432/${DB_NAME}?schema=public
+      AUTH_SECRET: ${AUTH_SECRET}
+      SESSION_HOURS: ${SESSION_HOURS:-12}
+      TZ: Asia/Shanghai
+      NODE_ENV: production
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://127.0.0.1:3000/login',r=>process.exit(r.statusCode<500?0:1)).on('error',()=>process.exit(1))\""]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # 每天凌晨 2 点备份一次，保留 30 天。
+  # 质量记录属于要留档的东西，备份不是可选项 ——
+  # ISO / GMP 审计时审计员一定会问「数据怎么备份、恢复演练做过没有」。
+  backup:
+    image: postgres:16-alpine
+    container_name: yulin-qms-backup
+    restart: always
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${DB_PASSWORD}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_DB: ${DB_NAME}
+      BACKUP_AT: ${BACKUP_AT:-0200}
+      KEEP_DAYS: ${KEEP_DAYS:-30}
+      TZ: Asia/Shanghai
+    volumes:
+      - ./backups:/backups
+      - ./scripts/backup-loop.sh:/backup-loop.sh:ro
+    entrypoint: ["/bin/sh", "/backup-loop.sh"]
+
+volumes:
+  pgdata:

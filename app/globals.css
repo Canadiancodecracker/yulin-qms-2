@@ -1,0 +1,67 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html, body { height: 100%; }
+  body {
+    @apply bg-[#f2f4f7] text-ink font-sans text-[13px] leading-[1.55] antialiased;
+  }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-thumb { @apply bg-[#c9d1db] rounded; }
+  ::-webkit-scrollbar-track { background: transparent; }
+}
+
+@layer components {
+  /* ---------- 表格 ---------- */
+  .tb { @apply w-full border-collapse text-[12.5px]; }
+  .tb th {
+    @apply bg-[#f6f8fa] text-left px-2.5 py-2 font-semibold text-ink-2
+           border-b border-line whitespace-nowrap sticky top-0 z-[2] text-[12px];
+  }
+  .tb td { @apply px-2.5 py-[7px] border-b border-line-2 align-middle; }
+  .tb tbody tr:hover { @apply bg-[#f8fafc]; }
+  .tb tbody tr:nth-child(even) { @apply bg-[#fbfcfd]; }
+  .tb tbody tr:nth-child(even):hover { @apply bg-[#f4f8fb]; }
+  .tb .num { @apply text-right font-mono tabular-nums; }
+  .tbwrap { @apply overflow-auto max-h-[calc(100vh-260px)]; }
+
+  /* ---------- 卡片 ---------- */
+  .card { @apply bg-white border border-line rounded-[3px] mb-3.5; }
+  .card > h4 {
+    @apply px-3.5 py-2.5 border-b border-line-2 text-[13px] font-semibold flex items-center gap-2;
+  }
+  .card .bd { @apply p-3.5; }
+
+  /* ---------- 按钮 ---------- */
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 px-3 py-[7px] border border-line
+           bg-white rounded-[3px] cursor-pointer text-ink-2 whitespace-nowrap
+           hover:border-[#c3ccd8] hover:bg-[#f7f9fb] disabled:opacity-45 disabled:cursor-not-allowed
+           transition-colors;
+  }
+  .btn-pri { @apply bg-pri border-pri text-white hover:bg-pri-dark hover:border-pri-dark; }
+  .btn-ok  { @apply bg-ok border-ok text-white hover:brightness-95 hover:border-ok; }
+  .btn-bad { @apply bg-bad border-bad text-white hover:brightness-95 hover:border-bad; }
+  .btn-sm  { @apply px-2 py-[3px] text-[12px]; }
+
+  /* ---------- 表单 ---------- */
+  .fi {
+    @apply w-full px-2.5 py-[7px] border border-line rounded-[3px] bg-white outline-none
+           focus:border-pri focus:ring-2 focus:ring-pri-soft transition;
+  }
+  .fi-sm { @apply px-2 py-[5px] text-[12px]; }
+  .lbl { @apply block text-[11.5px] text-ink-3 mb-1; }
+
+  /* ---------- 提示条 ---------- */
+  .hint { @apply bg-[#f6f9fc] border-l-[3px] border-pri px-3 py-2 text-[12px] text-ink-2 mb-3 rounded-r-[2px]; }
+  .hint-w { @apply bg-warn-bg border-warn; }
+  .hint-d { @apply bg-bad-bg border-bad; }
+  .hint-g { @apply bg-ok-bg border-ok; }
+}
+
+@media print {
+  .noprint, nav, header { display: none !important; }
+  body { background: #fff; }
+  main { overflow: visible !important; padding: 0 !important; }
+}

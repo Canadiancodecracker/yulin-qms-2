@@ -1,18 +1,19 @@
 import { redirect } from 'next/navigation';
 import { getSession } from '@/lib/auth';
-import { APP_NAME, APP_SUB, APP_EN, HOME_PATH, type Role } from '@/lib/constants';
+import {
+  APP_NAME, APP_SUB, APP_EN, HOME_PATH,
+  DEMO_ACCOUNTS, DEMO_GROUPS, type Role,
+} from '@/lib/constants';
 import { LoginForm } from './LoginForm';
 
 export const dynamic = 'force-dynamic';
 
-const DEMO = [
-  { login: 'analyst', name: '张 敏', role: '化验员' },
-  { login: 'analyst2', name: '王 磊', role: '化验员' },
-  { login: 'supervisor', name: '李建国', role: '化验室主任' },
-  { login: 'qamanager', name: '王秀英', role: 'QC&QA经理' },
-  { login: 'sales', name: '陈 涛', role: '销售人员' },
-  { login: 'admin', name: '系统管理员', role: '系统管理员' },
-];
+/* 演示账号快捷入口 —— 名单来自 constants.ts 里的 DEMO_ACCOUNTS，
+   与种子数据同一份，加了岗位不会再漏。
+   正式上线时清空 DEMO_ACCOUNTS，这一整块自动消失。 */
+const DEMO = DEMO_GROUPS
+  .map((group) => ({ group, items: DEMO_ACCOUNTS.filter((a) => a.group === group) }))
+  .filter((g) => g.items.length);
 
 export default async function LoginPage({ searchParams }: { searchParams: { stale?: string } }) {
   const u = await getSession();

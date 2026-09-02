@@ -20,6 +20,9 @@ const FUNCS: [string, Permission | null][] = [
   ['删除检测结果', null], ['审核结果', 'review'], ['最终放行', 'release'],
   ['OOS 调查', 'oos'], ['OOS 最终决定', 'oosFinal'], ['修改产品规格', 'specEdit'],
   ['查看趋势 / SPC', 'trend'], ['查询已放行批次', 'query'], ['下载 COA', 'coaDownload'],
+  ['查看库存', 'stockView'], ['挑货下单（销售）', 'shipRequest'],
+  ['确认发货（仓库）', 'shipRelease'], ['入库 / 改库位', 'stockIn'],
+  ['盘点调整 / 冻结', 'stockAdjust'], ['查看全部出库单', 'stockAll'],
   ['账号管理', 'users'], ['变更岗位角色', 'userRole'], ['审计追踪', 'audit'],
 ];
 
@@ -317,7 +320,11 @@ export default async function UsersPage() {
             ④ 销售人员仅可读<b>已放行</b>数据，且仅见修约后的 COA 报告值，不可见内部预警值、Cpk、化验员与 OOS 调查详情；<br />
             ⑤ <b>系统管理员不看质量数据</b> —— 只管账号与审计，防止 IT 人员越权查看或篡改质量记录；<br />
             ⑥ <b>变更岗位角色只有 QC&amp;QA 经理能做</b>，且需电子签名 —— 管理员无法给自己开质量权限；<br />
-            ⑦ 不能停用自己，也不能停掉<b>最后一位在岗的 QC&amp;QA 经理或系统管理员</b>。
+            ⑦ 不能停用自己，也不能停掉<b>最后一位在岗的 QC&amp;QA 经理或系统管理员</b>；<br />
+            ⑧ <b>下单人 ≠ 发货人</b> —— 销售只能提交出库申请，货由仓库核对后发出，
+            没有任何岗位同时拥有这两项权限；<br />
+            ⑨ 库存<b>不许超卖</b>：可用量校验与扣减在同一个数据库事务里完成，
+            两个业务员同时挑同一批货时，后提交的那个会被拦下。
           </Hint>
         </div>
       </Card>

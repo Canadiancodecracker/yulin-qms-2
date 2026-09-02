@@ -7,6 +7,7 @@
 
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import { DEMO_ACCOUNTS } from '../src/lib/constants';
 
 const prisma = new PrismaClient();
 
@@ -75,14 +76,10 @@ function warnOf(code: string, cell: Cell, direction: string) {
 /* ============================================================
    用户
    ============================================================ */
-const USERS = [
-  { loginName: 'analyst',    name: '张 敏',   empNo: 'HK-2019-047', dept: '质量部/化验室', post: '化验员',    role: '化验员',      phone: '138****2041', email: 'zhangmin@yulin.com' },
-  { loginName: 'analyst2',   name: '王 磊',   empNo: 'HK-2021-102', dept: '质量部/化验室', post: '化验员',    role: '化验员',      phone: '139****7788', email: 'wanglei@yulin.com' },
-  { loginName: 'supervisor', name: '李建国',  empNo: 'HK-2012-008', dept: '质量部/化验室', post: '化验室主任', role: '化验室主任',  phone: '137****3355', email: 'lijianguo@yulin.com' },
-  { loginName: 'qamanager',  name: '王秀英',  empNo: 'HK-2010-002', dept: '质量部',       post: 'QC&QA经理',  role: 'QC&QA经理',   phone: '136****9012', email: 'wangxiuying@yulin.com' },
-  { loginName: 'sales',      name: '陈 涛',   empNo: 'HK-2020-311', dept: '销售部',       post: '销售主管',   role: '销售人员',    phone: '135****4466', email: 'chentao@yulin.com' },
-  { loginName: 'admin',      name: '系统管理员', empNo: 'HK-SYS-001', dept: '信息部',      post: '系统管理员', role: '系统管理员',  phone: '—',           email: 'admin@yulin.com' },
-];
+/* 演示账号名单在 src/lib/constants.ts 的 DEMO_ACCOUNTS 里 ——
+   登录页也读同一份，改一处两边同时生效，不会再出现
+   "种子建了账号但登录页没显示" 这种事。 */
+const USERS = DEMO_ACCOUNTS.map(({ group, ...u }) => u);
 
 const CUSTOMERS = [
   { code: 'C001', name: '华东制药股份有限公司', shortName: '华东制药', requiredGrade: '医药级', specVersion: 'CS-C001 V2.1',
@@ -141,6 +138,8 @@ async function main() {
     prisma.specification.deleteMany(), prisma.specificationVersion.deleteMany(),
     prisma.testParameter.deleteMany(), prisma.productGrade.deleteMany(), prisma.product.deleteMany(),
     prisma.customerSpecLimit.deleteMany(), prisma.customer.deleteMany(),
+    prisma.stockMove.deleteMany(), prisma.shipmentLine.deleteMany(),
+    prisma.shipmentOrder.deleteMany(), prisma.stockLot.deleteMany(),
     prisma.rawResult.deleteMany(), prisma.rawLot.deleteMany(),
     prisma.rawParam.deleteMany(), prisma.rawMaterial.deleteMany(),
     prisma.auditLog.deleteMany(), prisma.notification.deleteMany(),
@@ -624,6 +623,150 @@ async function main() {
     }
   }
 
+  /* ============================================================
+     仓库：已放行批次自动入库 + 几张出库单
+     ============================================================ */
+  console.log('▸ 仓库入库与出库单 ...');
+
+  const salesA = users['sales'], salesB = users['sales2'];
+  const whA = users['wh'], whB = users['wh2'];
+
+  const releasedBatches = await prisma.batch.findMany({
+    where: { status: '已放行' },
+    orderBy: { prodDate: 'asc' },
+    include: { coas: { select: { no: true }, take: 1 } },
+  });
+
+  const AREAS = ['A区-01垛', 'A区-02垛', 'B区-01垛', 'B区-02垛', 'C区-01垛'];
+  const stockByBatch: Record<string, { id: string; code: string; qty: number; grade: string }> = {};
+
+  for (let i = 0; i < releasedBatches.length; i++) {
+    const b = releasedBatches[i];
+    const code = `WH-2026-${pad(i + 1, 4)}`;
+    const lot = await prisma.stockLot.create({
+      data: {
+        code, batchId: b.id, grade: b.finalGrade ?? b.targetGrade,
+        qtyIn: b.quantityTon, status: '在库',
+        location: AREAS[i % AREAS.length],
+        inById: manager.id, inAt: b.releasedAt ?? b.prodDate,
+        remark: `批次 ${b.code} 放行后自动入库`,
+      },
+    });
+    await prisma.stockMove.create({
+      data: {
+        stockLotId: lot.id, type: '入库', qty: b.quantityTon, balance: b.quantityTon,
+        refType: '批次', refCode: b.code,
+        actorId: manager.id, actorName: manager.name, actorRole: 'QC&QA经理',
+        at: b.releasedAt ?? b.prodDate,
+        note: `${b.finalGrade ?? b.targetGrade} · 放行自动入库`,
+      },
+    });
+    stockByBatch[b.code] = { id: lot.id, code, qty: b.quantityTon, grade: b.finalGrade ?? b.targetGrade };
+  }
+
+  const allLots = Object.values(stockByBatch);
+
+  /** 建一张出库单：预留 → 可选发货 */
+  async function makeOrder(opts: {
+    seq: number; day: number; customerCode: string; customerName: string;
+    salesman: { id: string; name: string }; picks: { code: string; qty: number }[];
+    ship?: { by: { id: string; name: string }; vehicle: string; driver: string };
+    note?: string;
+  }) {
+    const d = new Date('2026-08-31T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() - opts.day);
+    const cust = await prisma.customer.findUnique({ where: { code: opts.customerCode } });
+    const code = `OUT-${d.toISOString().slice(0, 10).replace(/-/g, '')}-${pad(opts.seq, 2)}`;
+
+    const order = await prisma.shipmentOrder.create({
+      data: {
+        code, customerId: cust?.id ?? null, customerName: opts.customerName,
+        status: opts.ship ? '已出库' : '待出库',
+        requestedById: opts.salesman.id, requestedAt: d,
+        shippedById: opts.ship ? opts.ship.by.id : null,
+        shippedAt: opts.ship ? d : null,
+        vehicleNo: opts.ship?.vehicle ?? null, driver: opts.ship?.driver ?? null,
+        note: opts.note ?? null,
+      },
+    });
+
+    for (const p of opts.picks) {
+      const lot = await prisma.stockLot.findUnique({ where: { code: p.code } });
+      if (!lot) continue;
+      await prisma.shipmentLine.create({
+        data: { orderId: order.id, stockLotId: lot.id, qty: p.qty },
+      });
+      /* 预留流水 */
+      await prisma.stockMove.create({
+        data: {
+          stockLotId: lot.id, type: '预留', qty: -p.qty,
+          balance: Number((lot.qtyIn - lot.qtyOut - lot.qtyLock - p.qty).toFixed(3)),
+          refType: '出库单', refCode: code,
+          actorId: opts.salesman.id, actorName: opts.salesman.name, actorRole: '销售人员',
+          at: d, note: `${opts.customerName} · 业务员 ${opts.salesman.name}`,
+        },
+      });
+      if (opts.ship) {
+        const qtyOut = Number((lot.qtyOut + p.qty).toFixed(3));
+        const rest = Number((lot.qtyIn - qtyOut).toFixed(3));
+        await prisma.stockLot.update({
+          where: { id: lot.id },
+          data: { qtyOut, status: rest <= 0.0005 ? '已出清' : '在库' },
+        });
+        await prisma.stockMove.create({
+          data: {
+            stockLotId: lot.id, type: '出库', qty: -p.qty, balance: rest,
+            refType: '出库单', refCode: code,
+            actorId: opts.ship.by.id, actorName: opts.ship.by.name, actorRole: '仓库管理员',
+            at: d, note: `${opts.customerName} · 车号 ${opts.ship.vehicle}`,
+          },
+        });
+      } else {
+        await prisma.stockLot.update({
+          where: { id: lot.id },
+          data: { qtyLock: Number((lot.qtyLock + p.qty).toFixed(3)) },
+        });
+      }
+    }
+    return code;
+  }
+
+  if (allLots.length >= 6) {
+    /* 两张已发货的历史单 */
+    await makeOrder({
+      seq: 1, day: 9, customerCode: 'C003', customerName: '山东农化集团',
+      salesman: salesA, picks: [{ code: allLots[0].code, qty: allLots[0].qty }],
+      ship: { by: whA, vehicle: '宁A·6F218', driver: '马师傅' },
+      note: '整批发运，随车带 COA 原件',
+    });
+    await makeOrder({
+      seq: 1, day: 5, customerCode: 'C001', customerName: '华东制药股份有限公司',
+      salesman: salesB, picks: [{ code: allLots[1].code, qty: allLots[1].qty }],
+      ship: { by: whB, vehicle: '宁A·8K905', driver: '王师傅' },
+    });
+    /* 一张部分出库：留出余量，方便演示"同一批货还能再挑" */
+    await makeOrder({
+      seq: 1, day: 3, customerCode: 'C002', customerName: '苏州电子材料有限公司',
+      salesman: salesA, picks: [{ code: allLots[2].code, qty: Number((allLots[2].qty / 2).toFixed(3)) }],
+      ship: { by: whA, vehicle: '宁A·2C771', driver: '赵师傅' },
+      note: '客户先要一半，余量留到下批一起发',
+    });
+    /* 两张待发货的，仓库登录就能看到活儿 */
+    await makeOrder({
+      seq: 1, day: 1, customerCode: 'C004', customerName: '德国 ChemAlz GmbH',
+      salesman: salesB, picks: [{ code: allLots[3].code, qty: allLots[3].qty }],
+      note: '出口订单，需附中英文 COA，装柜前请通知',
+    });
+    await makeOrder({
+      seq: 2, day: 1, customerCode: 'C003', customerName: '山东农化集团',
+      salesman: salesA, picks: [
+        { code: allLots[4].code, qty: allLots[4].qty },
+        { code: allLots[5].code, qty: Number((allLots[5].qty / 2).toFixed(3)) },
+      ],
+      note: '两批拼一车',
+    });
+  }
+
   console.log('▸ 通知 ...');
   for (const n of [
     { type: '待审核', level: 'info', message: '批次 NX-2026-S1-P028 已提交，等待审核', roles: '化验室主任,QC&QA经理', link: '/review' },
@@ -635,6 +778,8 @@ async function main() {
     { type: '原料待审核', level: 'info', message: '石灰氮 SHD-20260829-01 检测完成，等待审核', roles: '化验室主任,QC&QA经理', link: '/raw' },
     { type: '原料不合格', level: 'bad', message: '石灰氮 SHD-20260826-01 游离电石 0.34% 超标，已批准让步使用（掺用≤30%）', roles: '化验室主任,QC&QA经理', link: '/raw' },
     { type: '原料待检', level: 'info', message: '石灰氮 SHD-20260831-01 已登记，等待检测', roles: '化验员,化验室主任', link: '/raw' },
+    { type: '待发货', level: 'warn', message: '有 2 张出库单等待仓库发货', roles: '仓库管理员', link: '/stock/orders' },
+    { type: '新货入库', level: 'ok', message: '本周新入库多批成品，可以安排销售', roles: '销售人员,仓库管理员', link: '/stock' },
   ]) await prisma.notification.create({ data: n });
 
   const counts = {
@@ -644,9 +789,16 @@ async function main() {
     审计记录: await prisma.auditLog.count(),
     原料品种: await prisma.rawMaterial.count(),
     原料检测记录: await prisma.rawLot.count(),
+    库存批次: await prisma.stockLot.count(),
+    出库单: await prisma.shipmentOrder.count(),
+    库存流水: await prisma.stockMove.count(),
   };
   console.log('✓ 种子数据完成：', counts);
-  console.log('  演示账号（统一密码 / PIN：123456）：analyst / analyst2 / supervisor / qamanager / sales / admin');
+  console.log('  演示账号（统一密码 / PIN：123456）：');
+  for (const g of ['质量', '销售', '仓库', '系统']) {
+    const list = DEMO_ACCOUNTS.filter((a) => a.group === g);
+    if (list.length) console.log(`    ${g}：${list.map((a) => a.loginName).join(' / ')}`);
+  }
   console.log('');
   console.log('  ⚠ 用户表已重建，浏览器里之前的登录已失效。');
   console.log('    如果页面已经开着，刷新一下会自动跳回登录页，重新登录即可。');

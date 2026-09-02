@@ -18,9 +18,11 @@ import {
 import { evaluateGrade, judge, getSpec, roundGB, specText } from '@/lib/engine';
 import {
   GRADES, ROLES, USER_STATUS, PRIVILEGED_ROLES, HOME_PATH,
-  RAW_DISPOSITION, RAW_USABLE, MAT_CO2, type Role,
+  RAW_DISPOSITION, RAW_USABLE, MAT_CO2,
+  STOCK_AREAS, SHIPMENT_OPEN, type Role,
 } from '@/lib/constants';
 import { getRawLot, evaluateLot, judgeRaw, type RawParamRow } from '@/lib/raw';
+import { available, onHand, writeMove, getOrder } from '@/lib/stock';
 
 type Result = { ok: boolean; message: string };
 const fail = (m: string): Result => ({ ok: false, message: m });
@@ -471,8 +473,45 @@ export async function releaseApproveAction(fd: FormData): Promise<Result> {
     roles: ['销售人员', 'QC&QA经理'], link: '/coa',
   });
 
+  /* ---- 放行即入库 ----
+     质量放行的意思就是"这批货可以卖了"，所以放行动作直接把它送进仓库，
+     不需要仓库再手工录一遍 —— 手工重录既费事又容易把数量抄错。
+     入库量取批次的生产数量；实际过磅有出入时，仓库可以做盘点调整。 */
+  const already = await prisma.stockLot.findUnique({ where: { batchId: batch.id } });
+  let stockCode = '';
+  if (!already) {
+    const n = await prisma.stockLot.count();
+    stockCode = `WH-${new Date().getFullYear()}-${String(n + 1).padStart(4, '0')}`;
+    await prisma.$transaction(async (tx) => {
+      const lot = await tx.stockLot.create({
+        data: {
+          code: stockCode, batchId: batch.id, grade: ev.achieved!,
+          qtyIn: batch.quantityTon, status: '在库',
+          location: '暂存区', inById: u.id,
+          remark: `批次 ${batchCode} 放行后自动入库`,
+        },
+      });
+      await writeMove(tx, u, {
+        stockLotId: lot.id, type: '入库',
+        qty: batch.quantityTon, balance: batch.quantityTon,
+        refType: '批次', refCode: batchCode,
+        note: `${ev.achieved} · 放行自动入库`,
+      });
+    });
+    await writeAudit(u, {
+      action: '成品入库', targetType: '库存', targetRef: stockCode,
+      oldValue: '—', newValue: `${batchCode} / ${ev.achieved} / ${batch.quantityTon} 吨`,
+      reason: '质量放行后自动入库',
+    });
+    await notify({
+      type: '新货入库', level: 'ok',
+      message: `${batchCode}（${ev.achieved} ${batch.quantityTon}吨）已入库，可以安排销售`,
+      roles: ['销售人员', '仓库管理员'], link: '/stock',
+    });
+  }
+
   revalidatePath('/', 'layout');
-  return done(`已放行，${no} 已自动生成`);
+  return done(`已放行，${no} 已生成${stockCode ? `，货物已入库（${stockCode}）` : ''}`);
 }
 
 export async function releaseRefuseAction(fd: FormData): Promise<Result> {
@@ -1257,4 +1296,343 @@ export async function rejectRawAction(fd: FormData): Promise<Result> {
   });
   revalidatePath('/', 'layout');
   return done('已退回，化验员可重新录入');
+}
+
+/* ============================================================
+   仓库：出库申请 → 确认发货
+
+   两条红线，都在服务端硬拦：
+
+     ① 销售 ≠ 发货人。销售只能提交申请，货由仓库核对后发出。
+        这跟「审核人 ≠ 录入人」是同一个道理：下单的人不能自己把货放走。
+
+     ② 不许超卖。多个业务员可能同时盯着同一批货，
+        所以可用量校验必须放在事务里，跟扣减一起做 ——
+        先查后写的两步式写法在并发下必然出错。
+   ============================================================ */
+
+/** 出库单号：OUT-20260901-01 */
+async function nextShipCode(d = new Date()) {
+  const day = d.toISOString().slice(0, 10).replace(/-/g, '');
+  const n = await prisma.shipmentOrder.count({ where: { code: { startsWith: `OUT-${day}` } } });
+  return `OUT-${day}-${String(n + 1).padStart(2, '0')}`;
+}
+
+/* ---------- 销售：勾选下单 ---------- */
+export async function createShipmentAction(fd: FormData): Promise<Result> {
+  const u = await requirePermission('shipRequest');
+
+  const customerName = String(fd.get('customerName') ?? '').trim();
+  const customerId = String(fd.get('customerId') ?? '').trim() || null;
+  const note = String(fd.get('note') ?? '').trim() || null;
+  if (!customerName) return fail('请填写客户名称');
+
+  /* 表单里每个勾选的库存批带一个数量：pick_<库存编号> = 吨数 */
+  const picks: { code: string; qty: number }[] = [];
+  for (const [k, v] of fd.entries()) {
+    if (!k.startsWith('pick_')) continue;
+    const qty = Number(String(v));
+    if (!isFinite(qty) || qty <= 0) continue;
+    picks.push({ code: k.slice(5), qty: Number(qty.toFixed(3)) });
+  }
+  if (!picks.length) return fail('请至少勾选一批货，并填写出库数量');
+
+  const code = await nextShipCode();
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      const order = await tx.shipmentOrder.create({
+        data: {
+          code, customerId, customerName, status: '待出库',
+          requestedById: u.id, note,
+        },
+      });
+
+      for (const p of picks) {
+        /* 在事务里重新读一次，拿到的是最新余额 —— 
+           不能信任页面上渲染时的那个数字，那可能是几分钟前的。 */
+        const lot = await tx.stockLot.findUnique({ where: { code: p.code } });
+        if (!lot) throw new Error(`库存 ${p.code} 不存在`);
+        if (lot.status !== '在库')
+          throw new Error(`${p.code} 当前状态为「${lot.status}」，不可出库`);
+
+        const avail = available(lot);
+        if (p.qty > avail + 0.0005)
+          throw new Error(
+            `${p.code}（${lot.grade}）可用量只剩 ${avail.toFixed(3)} 吨，` +
+            `您要 ${p.qty} 吨 —— 可能刚被别的业务员下单占用了，请刷新后重选`,
+          );
+
+        await tx.shipmentLine.create({
+          data: { orderId: order.id, stockLotId: lot.id, qty: p.qty },
+        });
+        const locked = Number((lot.qtyLock + p.qty).toFixed(3));
+        await tx.stockLot.update({ where: { id: lot.id }, data: { qtyLock: locked } });
+        await writeMove(tx, u, {
+          stockLotId: lot.id, type: '预留', qty: -p.qty,
+          balance: Number((lot.qtyIn - lot.qtyOut - locked).toFixed(3)),
+          refType: '出库单', refCode: code,
+          note: `${customerName} · 业务员 ${u.name}`,
+        });
+      }
+    });
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : '下单失败，请重试');
+  }
+
+  const total = picks.reduce((a, b) => a + b.qty, 0);
+  await writeAudit(u, {
+    action: '提交出库申请', targetType: '出库单', targetRef: code,
+    newValue: `${customerName} / ${picks.length} 批 / ${total.toFixed(3)} 吨`,
+    reason: note,
+  });
+  await notify({
+    type: '待发货', level: 'warn',
+    message: `${code}（${customerName} ${total.toFixed(1)}吨）等待仓库发货`,
+    roles: ['仓库管理员'], link: `/stock/orders/${code}`,
+  });
+  revalidatePath('/', 'layout');
+  redirect(`/stock/orders/${code}`);
+}
+
+/* ---------- 仓库：确认发货 ---------- */
+export async function shipOrderAction(fd: FormData): Promise<Result> {
+  const u = await requirePermission('shipRelease');
+  const code = String(fd.get('code') ?? '');
+  const vehicleNo = String(fd.get('vehicleNo') ?? '').trim() || null;
+  const driver = String(fd.get('driver') ?? '').trim() || null;
+  const credential = String(fd.get('credential') ?? '');
+  if (!(await verifySignature(u.id, credential))) return fail('电子签名失败：密码 / PIN 错误');
+
+  const order = await getOrder(code);
+  if (!order) return fail('出库单不存在');
+  if (order.status !== '待出库') return fail(`该单当前状态为「${order.status}」，不可发货`);
+  /* 红线：下单人不能自己发货 */
+  if (order.requestedById === u.id)
+    return fail('不可发出本人提交的出库单（下单人 ≠ 发货人）。请由仓库管理员操作。');
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      for (const line of order.lines) {
+        const lot = await tx.stockLot.findUnique({ where: { id: line.stockLotId } });
+        if (!lot) throw new Error('库存记录不存在');
+        if (lot.qtyLock + 0.0005 < line.qty)
+          throw new Error(`${lot.code} 的预留量与单据对不上，请联系管理员核查`);
+
+        const qtyOut = Number((lot.qtyOut + line.qty).toFixed(3));
+        const qtyLock = Number((lot.qtyLock - line.qty).toFixed(3));
+        const rest = Number((lot.qtyIn - qtyOut).toFixed(3));
+        await tx.stockLot.update({
+          where: { id: lot.id },
+          data: {
+            qtyOut, qtyLock,
+            /* 发完就出清 —— 销售的可选列表里自然就没有它了 */
+            status: rest <= 0.0005 ? '已出清' : lot.status,
+          },
+        });
+        await writeMove(tx, u, {
+          stockLotId: lot.id, type: '出库', qty: -line.qty,
+          balance: Number((rest - qtyLock).toFixed(3)),
+          refType: '出库单', refCode: code,
+          note: `${order.customerName}${vehicleNo ? ` · 车号 ${vehicleNo}` : ''}`,
+        });
+      }
+      await tx.shipmentOrder.update({
+        where: { id: order.id },
+        data: { status: '已出库', shippedById: u.id, shippedAt: new Date(), vehicleNo, driver },
+      });
+    });
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : '发货失败，请重试');
+  }
+
+  const total = order.lines.reduce((a, b) => a + b.qty, 0);
+  await writeAudit(u, {
+    action: '确认发货', targetType: '出库单', targetRef: code,
+    oldValue: '待出库', newValue: '已出库',
+    reason: `${order.customerName} / ${total.toFixed(3)} 吨${vehicleNo ? ` / 车号 ${vehicleNo}` : ''}`,
+    signed: true,
+  });
+  await notify({
+    type: '已发货', level: 'ok',
+    message: `${code} 已发货：${order.customerName} ${total.toFixed(1)}吨${vehicleNo ? `（${vehicleNo}）` : ''}`,
+    roles: ['销售人员', 'QC&QA经理'], link: `/stock/orders/${code}`,
+  });
+  revalidatePath('/', 'layout');
+  return done(`已发货。库存已扣减，流水已入账。`);
+}
+
+/* ---------- 销售撤回自己的单 ---------- */
+export async function cancelShipmentAction(fd: FormData): Promise<Result> {
+  const u = await requirePermission('shipRequest');
+  const code = String(fd.get('code') ?? '');
+  const reason = String(fd.get('reason') ?? '').trim();
+  if (!reason) return fail('请写明撤回原因');
+
+  const order = await getOrder(code);
+  if (!order) return fail('出库单不存在');
+  if (!SHIPMENT_OPEN.includes(order.status))
+    return fail(`该单已经是「${order.status}」，不能再撤回`);
+  if (order.requestedById !== u.id)
+    return fail('只能撤回自己提交的出库单');
+
+  await releaseLines(order, u, code, '已撤回', reason);
+  await writeAudit(u, {
+    action: '撤回出库申请', targetType: '出库单', targetRef: code,
+    oldValue: '待出库', newValue: '已撤回', reason,
+  });
+  revalidatePath('/', 'layout');
+  return done('已撤回，货物已释放回可选库存');
+}
+
+/* ---------- 仓库驳回 ---------- */
+export async function rejectShipmentAction(fd: FormData): Promise<Result> {
+  const u = await requirePermission('shipRelease');
+  const code = String(fd.get('code') ?? '');
+  const reason = String(fd.get('reason') ?? '').trim();
+  if (!reason) return fail('请写明驳回原因');
+
+  const order = await getOrder(code);
+  if (!order) return fail('出库单不存在');
+  if (!SHIPMENT_OPEN.includes(order.status))
+    return fail(`该单已经是「${order.status}」，不能再驳回`);
+
+  await releaseLines(order, u, code, '已驳回', reason);
+  await writeAudit(u, {
+    action: '驳回出库申请', targetType: '出库单', targetRef: code,
+    oldValue: '待出库', newValue: '已驳回', reason,
+  });
+  await notify({
+    type: '出库被驳回', level: 'bad',
+    message: `${code} 被仓库驳回：${reason}`,
+    roles: ['销售人员'], link: `/stock/orders/${code}`,
+  });
+  revalidatePath('/', 'layout');
+  return done('已驳回，货物已释放回可选库存');
+}
+
+/** 撤回与驳回共用：把预留量还回去，并留下流水 */
+async function releaseLines(
+  order: NonNullable<Awaited<ReturnType<typeof getOrder>>>,
+  u: Awaited<ReturnType<typeof requireUser>>,
+  code: string,
+  newStatus: string,
+  reason: string,
+) {
+  await prisma.$transaction(async (tx) => {
+    for (const line of order.lines) {
+      const lot = await tx.stockLot.findUnique({ where: { id: line.stockLotId } });
+      if (!lot) continue;
+      const qtyLock = Number(Math.max(0, lot.qtyLock - line.qty).toFixed(3));
+      await tx.stockLot.update({ where: { id: lot.id }, data: { qtyLock } });
+      await writeMove(tx, u, {
+        stockLotId: lot.id, type: '释放预留', qty: line.qty,
+        balance: Number((lot.qtyIn - lot.qtyOut - qtyLock).toFixed(3)),
+        refType: '出库单', refCode: code,
+        note: `${newStatus}：${reason}`,
+      });
+    }
+    await tx.shipmentOrder.update({
+      where: { id: order.id },
+      data: { status: newStatus, rejectReason: reason },
+    });
+  });
+}
+
+/* ---------- 仓库：改库位 ---------- */
+export async function setLocationAction(fd: FormData): Promise<Result> {
+  const u = await requirePermission('stockIn');
+  const code = String(fd.get('code') ?? '');
+  const location = String(fd.get('location') ?? '').trim();
+  if (!location) return fail('请填写库位');
+
+  const lot = await prisma.stockLot.findUnique({ where: { code } });
+  if (!lot) return fail('库存记录不存在');
+
+  await prisma.stockLot.update({ where: { id: lot.id }, data: { location } });
+  await writeAudit(u, {
+    action: '调整库位', targetType: '库存', targetRef: code,
+    oldValue: lot.location ?? '—', newValue: location,
+  });
+  revalidatePath('/stock');
+  return done(`库位已改为 ${location}`);
+}
+
+/* ---------- 仓库：盘点调整 ---------- */
+export async function adjustStockAction(fd: FormData): Promise<Result> {
+  const u = await requirePermission('stockAdjust');
+  const code = String(fd.get('code') ?? '');
+  const actual = Number(String(fd.get('actual') ?? ''));
+  const reason = String(fd.get('reason') ?? '').trim();
+  const credential = String(fd.get('credential') ?? '');
+
+  if (!isFinite(actual) || actual < 0) return fail('实盘数量填得不对');
+  if (!reason) return fail('盘点调整必须写明原因');
+  if (!(await verifySignature(u.id, credential))) return fail('电子签名失败：密码 / PIN 错误');
+
+  const lot = await prisma.stockLot.findUnique({ where: { code } });
+  if (!lot) return fail('库存记录不存在');
+
+  const book = onHand(lot);
+  const diff = Number((actual - book).toFixed(3));
+  if (Math.abs(diff) < 0.0005) return done('实盘与账面一致，无需调整');
+  if (actual < lot.qtyLock)
+    return fail(`实盘 ${actual} 吨少于已被出库单预留的 ${lot.qtyLock} 吨，请先处理相关出库单`);
+
+  const qtyIn = Number((lot.qtyIn + diff).toFixed(3));
+  await prisma.$transaction(async (tx) => {
+    await tx.stockLot.update({
+      where: { id: lot.id },
+      data: { qtyIn, status: actual <= 0.0005 ? '已出清' : lot.status },
+    });
+    await writeMove(tx, u, {
+      stockLotId: lot.id, type: '盘点调整', qty: diff,
+      balance: Number((actual - lot.qtyLock).toFixed(3)),
+      refType: '盘点', refCode: code,
+      note: `账面 ${book} → 实盘 ${actual}；${reason}`,
+    });
+  });
+  await writeAudit(u, {
+    action: '盘点调整', targetType: '库存', targetRef: code,
+    oldValue: `${book} 吨`, newValue: `${actual} 吨`,
+    reason, signed: true,
+  });
+  revalidatePath('/', 'layout');
+  return done(`已调整：账面 ${book} → 实盘 ${actual} 吨（差异 ${diff > 0 ? '+' : ''}${diff}）`);
+}
+
+/* ---------- 仓库：冻结 / 解冻 ---------- */
+export async function freezeStockAction(fd: FormData): Promise<Result> {
+  const u = await requirePermission('stockAdjust');
+  const code = String(fd.get('code') ?? '');
+  const to = String(fd.get('to') ?? '');
+  const reason = String(fd.get('reason') ?? '').trim();
+  if (!['冻结', '在库'].includes(to)) return fail('目标状态不合法');
+  if (!reason) return fail('请写明原因');
+
+  const lot = await prisma.stockLot.findUnique({ where: { code } });
+  if (!lot) return fail('库存记录不存在');
+  if (lot.status === '已出清') return fail('该批货已出清，无需冻结');
+  if (lot.status === to) return fail(`已经是「${to}」`);
+  if (to === '冻结' && lot.qtyLock > 0.0005)
+    return fail('这批货还有出库单占着，请先让相关出库单撤回或驳回，再冻结');
+
+  await prisma.$transaction(async (tx) => {
+    await tx.stockLot.update({ where: { id: lot.id }, data: { status: to } });
+    await writeMove(tx, u, {
+      stockLotId: lot.id, type: to === '冻结' ? '冻结' : '解冻', qty: 0,
+      balance: available(lot), refType: '库存', refCode: code, note: reason,
+    });
+  });
+  await writeAudit(u, {
+    action: to === '冻结' ? '冻结库存' : '解冻库存', targetType: '库存', targetRef: code,
+    oldValue: lot.status, newValue: to, reason,
+  });
+  await notify({
+    type: '库存冻结', level: to === '冻结' ? 'bad' : 'ok',
+    message: `${code}（${lot.grade}）已${to === '冻结' ? '冻结，暂不可发货' : '解冻，恢复可售'}：${reason}`,
+    roles: ['销售人员', 'QC&QA经理', '仓库管理员'], link: '/stock/list',
+  });
+  revalidatePath('/', 'layout');
+  return done(to === '冻结' ? '已冻结，销售那边看不到这批货了' : '已解冻，恢复可售');
 }

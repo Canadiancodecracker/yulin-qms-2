@@ -6,3 +6,7 @@ prisma/dev.db
 prisma/dev.db-journal
 *.log
 .DS_Store
+
+# 生产配置与备份 —— 含口令，绝不入库
+.env.production
+backups/

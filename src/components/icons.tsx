@@ -329,7 +329,8 @@ export type IconName =
   | 'doc' | 'spec' | 'search' | 'shield' | 'people' | 'gear' | 'lock'
   | 'raw' | 'rock' | 'gas' | 'factory' | 'truck' | 'calendar' | 'plus'
   | 'list' | 'retest' | 'back' | 'check' | 'print' | 'help'
-  | 'trend' | 'spc' | 'scatter' | 'pie';
+  | 'trend' | 'spc' | 'scatter' | 'pie'
+  | 'warehouse' | 'box' | 'shipout' | 'scale' | 'freeze';
 
 export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
   const p = box(size);
@@ -387,6 +388,57 @@ export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
           <rect x="6.6" y="12" width="2.8" height="5.4" fill={C.blue} />
           <rect x="10.6" y="8.6" width="2.8" height="8.8" fill={C.teal} />
           <rect x="14.6" y="10.4" width="2.8" height="7" fill={C.orange} />
+        </svg>
+      );
+    case 'warehouse': // 仓库：厂房 + 卷帘门
+      return (
+        <svg {...p} aria-hidden>
+          <path d="M2.6 10.4L12 4.2l9.4 6.2V20.6H2.6z" fill={C.blueL}
+                stroke={C.blue} strokeWidth="1.6" strokeLinejoin="round" />
+          <rect x="8" y="13" width="8" height="7.6" fill="#fff" stroke={C.blue} strokeWidth="1.4" />
+          <path d="M8 15.4h8M8 17.6h8" stroke={C.blue} strokeWidth="1.1" />
+        </svg>
+      );
+    case 'box': // 库存件：纸箱
+      return (
+        <svg {...p} aria-hidden>
+          <path d="M3.4 7.6L12 3.6l8.6 4v9L12 20.6l-8.6-4z" fill={C.brownL}
+                stroke={C.brown} strokeWidth="1.5" strokeLinejoin="round" />
+          <path d="M3.4 7.6L12 11.6l8.6-4M12 11.6v9" fill="none"
+                stroke={C.brown} strokeWidth="1.4" strokeLinejoin="round" />
+          <path d="M8.2 5.4l8.6 4" stroke={C.orange} strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+      );
+    case 'shipout': // 出库：箱子 + 向外的箭头
+      return (
+        <svg {...p} aria-hidden>
+          <path d="M3 8.4L9.6 5l6.6 3.4v7.2L9.6 19 3 15.6z" fill={C.greenL}
+                stroke={C.green} strokeWidth="1.5" strokeLinejoin="round" />
+          <path d="M3 8.4l6.6 3.4 6.6-3.4M9.6 11.8V19" fill="none"
+                stroke={C.green} strokeWidth="1.3" />
+          <path d="M17.4 12h5M20.2 9.6l2.4 2.4-2.4 2.4" fill="none" stroke={C.orange}
+                strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+    case 'scale': // 盘点：天平
+      return (
+        <svg {...p} aria-hidden>
+          <path d="M12 3.6v16M5 19.6h14" stroke={C.gray} strokeWidth="1.8" strokeLinecap="round" />
+          <path d="M4 7.4h16" stroke={C.gray} strokeWidth="1.6" strokeLinecap="round" />
+          <path d="M1.8 13.4a3.4 3.4 0 006.8 0L5.2 7.4z" fill={C.blueL}
+                stroke={C.blue} strokeWidth="1.4" strokeLinejoin="round" />
+          <path d="M15.4 13.4a3.4 3.4 0 006.8 0L18.8 7.4z" fill={C.blueL}
+                stroke={C.blue} strokeWidth="1.4" strokeLinejoin="round" />
+        </svg>
+      );
+    case 'freeze': // 冻结：雪花
+      return (
+        <svg {...p} aria-hidden>
+          <path d="M12 2.6v18.8M4 7.2l16 9.6M20 7.2L4 16.8" stroke={C.blue}
+                strokeWidth="1.8" strokeLinecap="round" />
+          <path d="M9.4 4.6L12 7.2l2.6-2.6M9.4 19.4L12 16.8l2.6 2.6"
+                fill="none" stroke={C.blue} strokeWidth="1.6"
+                strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
     case 'trend': // 趋势：起伏的折线 + 数据点

@@ -62,6 +62,10 @@ model User {
   rawEnteredLots   RawLot[]        @relation("RawEnteredBy")
   rawReviewedLots  RawLot[]        @relation("RawReviewedBy")
   rawResults       RawResult[]     @relation("RawAnalyst")
+  stockInLots      StockLot[]      @relation("StockIn")
+  shipRequested    ShipmentOrder[] @relation("ShipRequestedBy")
+  shipShipped      ShipmentOrder[] @relation("ShipShippedBy")
+  stockMoves       StockMove[]     @relation("StockMoveActor")
   auditLogs        AuditLog[]
 
   @@index([role])
@@ -177,7 +181,8 @@ model Customer {
   specVersion   String
   active        Boolean @default(true)
 
-  limits CustomerSpecLimit[]
+  limits    CustomerSpecLimit[]
+  shipments ShipmentOrder[]
 }
 
 model CustomerSpecLimit {
@@ -233,6 +238,7 @@ model Batch {
   events    WorkflowEvent[]
   oos       OOS[]
   coas      COA[]
+  stockLot  StockLot?
 
   @@index([status])
   @@index([prodDate])
@@ -529,4 +535,108 @@ model RawResult {
 
   @@index([lotId])
   @@index([paramId])
+}
+
+// ------------------------------------------------------------
+// 仓库
+//
+// 流向：检验放行 → 自动入库 → 销售勾选下单 → 仓库确认发货
+//
+// 三条设计原则：
+//   1. 库存不是一个"数字"，是一本账。任何数量变动都在 StockMove 里
+//      留一条只增不改的流水，随时能回答"这批货什么时候被谁动过"。
+//      仓库数据永久保存的要求，靠的是这本流水账，不是靠 StockLot 上的余额。
+//   2. 销售下单只"预留"，不扣减。真正扣减发生在仓库确认发货那一刻 ——
+//      单子可能被撤回或驳回，货不能提前消失。
+//   3. 可用量 = 入库量 − 已出库量 − 已预留量。销售看到的永远是可用量，
+//      所以别人下过单的货、已发走的货，他自然就看不到了。
+// ------------------------------------------------------------
+model StockLot {
+  id      String @id @default(cuid())
+  code    String @unique // 库存编号 WH-2026-0001
+  batchId String @unique // 一个已放行批次只入库一次
+
+  grade    String // 入库时确认的最终等级（快照，不随规格版本变动）
+  qtyIn    Float // 入库数量（吨）
+  qtyOut   Float    @default(0) // 已发货数量
+  qtyLock  Float    @default(0) // 已被出库单预留、尚未发货的数量
+  location String? // 库位，如 A区-03垛
+  status   String // 在库 / 已出清 / 冻结
+  inAt     DateTime @default(now())
+  inById   String? // 入库确认人（放行时自动入库则为放行人）
+  remark   String?
+
+  batch Batch          @relation(fields: [batchId], references: [id])
+  inBy  User?          @relation("StockIn", fields: [inById], references: [id])
+  lines ShipmentLine[]
+  moves StockMove[]
+
+  @@index([status])
+  @@index([grade])
+}
+
+model ShipmentOrder {
+  id   String @id @default(cuid())
+  code String @unique // 出库单号 OUT-20260901-01
+
+  customerId   String?
+  customerName String
+  status       String // 待出库 / 已出库 / 已撤回 / 已驳回
+
+  requestedById String // 销售员 —— 谁下的单
+  requestedAt   DateTime  @default(now())
+  shippedById   String? // 仓库管理员 —— 谁发的货
+  shippedAt     DateTime?
+
+  vehicleNo    String? // 车号
+  driver       String? // 司机 / 提货人
+  note         String?
+  rejectReason String? // 驳回或撤回原因
+
+  customer    Customer?      @relation(fields: [customerId], references: [id])
+  requestedBy User           @relation("ShipRequestedBy", fields: [requestedById], references: [id])
+  shippedBy   User?          @relation("ShipShippedBy", fields: [shippedById], references: [id])
+  lines       ShipmentLine[]
+
+  @@index([status])
+  @@index([requestedById])
+}
+
+model ShipmentLine {
+  id         String @id @default(cuid())
+  orderId    String
+  stockLotId String
+  qty        Float
+
+  order    ShipmentOrder @relation(fields: [orderId], references: [id])
+  stockLot StockLot      @relation(fields: [stockLotId], references: [id])
+
+  @@unique([orderId, stockLotId])
+  @@index([stockLotId])
+}
+
+/// 库存流水 —— 只增不改不删，仓库数据的永久台账
+model StockMove {
+  id         String @id @default(cuid())
+  stockLotId String
+
+  /// 入库 / 预留 / 释放预留 / 出库 / 盘点调整 / 冻结 / 解冻
+  type    String
+  qty     Float // 本次变动量（带正负号）
+  balance Float // 变动后的可用量，便于对账
+
+  refType String? // 关联单据类型：批次 / 出库单
+  refCode String? // 关联单据号
+
+  actorId   String?
+  actorName String // 冗余存姓名：账号以后被停用，账也要看得懂是谁做的
+  actorRole String
+  at        DateTime @default(now())
+  note      String?
+
+  stockLot StockLot @relation(fields: [stockLotId], references: [id])
+  actor    User?    @relation("StockMoveActor", fields: [actorId], references: [id])
+
+  @@index([stockLotId, at])
+  @@index([at])
 }

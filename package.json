@@ -6,7 +6,7 @@
   "scripts": {
     "setup": "prisma generate && prisma db push --skip-generate && npm run db:seed",
     "dev": "next dev",
-    "build": "prisma generate && next build",
+    "build": "node scripts/pick-schema.mjs && prisma generate && next build",
     "start": "next start",
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",
@@ -14,7 +14,10 @@
     "db:studio": "prisma studio",
     "test": "vitest run",
     "verify": "tsx scripts/verify.ts",
-    "db:postgres": "node -e \"require('fs').copyFileSync('prisma/schema.postgres.prisma','prisma/schema.prisma');console.log('已切换到 PostgreSQL，请修改 .env 中的 DATABASE_URL 后执行 npm run setup')\""
+    "db:postgres": "node -e \"require('fs').copyFileSync('prisma/schema.postgres.prisma','prisma/schema.prisma');console.log('已切换到 PostgreSQL，请修改 .env 中的 DATABASE_URL 后执行 npm run setup')\"",
+    "db:pg:push": "prisma db push --schema=prisma/schema.postgres.prisma",
+    "db:pg:seed": "prisma generate --schema=prisma/schema.postgres.prisma && tsx prisma/seed.ts",
+    "db:pg:init": "npm run db:pg:push && npm run db:pg:seed && echo \"\" && echo \"✓ 远程数据库已初始化。本地要继续用 SQLite 开发，请再跑一次：npm run setup\""
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

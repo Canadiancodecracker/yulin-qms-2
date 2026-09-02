@@ -15,8 +15,10 @@ export const dynamic = 'force-dynamic';
 
 export default async function Dashboard() {
   const user = await requireUser();
-  /* 质量驾驶舱是质量数据。系统管理员不该看见，直接送回账号管理。 */
-  if (!can(user.role, 'query')) redirect(HOME_PATH[user.role] ?? '/users');
+  /* 质量驾驶舱是内部质量数据。
+     判据用 specView 而不是 query —— 销售和仓库都有 query（要查批号），
+     但他们不该看见检验过程、判级细节和 OOS。各自回自己的落地页。 */
+  if (!can(user.role, 'specView')) redirect(HOME_PATH[user.role] ?? '/login');
   const params = await getParams();
   const specVersion = await getCurrentSpecVersion();
   const specIndex = await getSpecIndex(specVersion.id);

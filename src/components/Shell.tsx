@@ -12,7 +12,9 @@ import { useState, type ReactNode } from 'react';
 import { APP_NAME, APP_SUB, can, type Role, type Permission } from '@/lib/constants';
 import { Icon, type IconName } from '@/components/icons';
 
-export interface NavBadge { review: number; release: number; oos: number; myTasks: number; raw: number }
+export interface NavBadge {
+  review: number; release: number; oos: number; myTasks: number; raw: number; ship: number;
+}
 export interface NotifItem { id: string; at: string; type: string; level: string; message: string; link: string }
 
 type Item = [href: string, label: string, icon: IconName, perm?: Permission, badge?: number];
@@ -30,8 +32,33 @@ function navFor(role: Role, b: NavBadge): Group[] {
       ] },
     ];
 
+  /* 仓库管理员：管货不管质量。看得到批号和 COA（发货要随车附证书），
+     但检验过程、趋势分析、原料数据一概不出现。 */
+  if (role === '仓库管理员')
+    return [
+      { title: '仓库', items: [
+        ['/stock', '仓库总览', 'warehouse', 'stockView'],
+        ['/stock/orders', '出库单', 'shipout', 'stockView', b.ship],
+        ['/stock/list', '库存明细', 'box', 'stockView'],
+        ['/stock/moves', '库存流水台账', 'list', 'stockView'],
+      ] },
+      { title: '查询', items: [
+        ['/sales', '批号查询', 'search', 'query'],
+        ['/coa', 'COA 列表', 'doc', 'coaDownload'],
+      ] },
+      { title: '系统', items: [
+        ['/settings', '系统设置', 'gear'],
+        ['/change-password', '修改我的密码', 'lock'],
+      ] },
+    ];
+
   if (role === '销售人员')
     return [
+      { title: '仓库与出库', items: [
+        ['/stock/pick', '挑货下单', 'box', 'shipRequest'],
+        ['/stock', '库存总览', 'warehouse', 'stockView'],
+        ['/stock/orders', '我的出库单', 'shipout', 'stockView', b.ship],
+      ] },
       { title: '销售服务', items: [
         ['/sales', '批号查询', 'search'],
         ['/sales/coa', 'COA 下载', 'doc'],
@@ -87,6 +114,12 @@ function navFor(role: Role, b: NavBadge): Group[] {
       ['/analysis/correlation', '参数相关性', 'scatter', 'trend'],
       ['/analysis/shift', '班次 / 车间对比', 'factory', 'trend'],
       ['/analysis/monthly', '月度统计', 'calendar', 'trend'],
+    ] },
+    { title: '仓库', items: [
+      ['/stock', '仓库总览', 'warehouse', 'stockView'],
+      ['/stock/orders', '出库单', 'shipout', 'stockView', b.ship],
+      ['/stock/list', '库存明细', 'box', 'stockView'],
+      ['/stock/moves', '库存流水台账', 'list', 'stockView'],
     ] },
     { title: 'COA 管理', items: [
       ['/coa', 'COA 列表', 'doc'],
