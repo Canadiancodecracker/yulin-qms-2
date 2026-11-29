@@ -4,6 +4,7 @@ import {
   APP_NAME, APP_SUB, APP_EN, HOME_PATH,
   DEMO_ACCOUNTS, DEMO_GROUPS, type Role,
 } from '@/lib/constants';
+import { APP_VERSION, BUILD_DATE } from '@/lib/version';
 import { LoginForm } from './LoginForm';
 
 export const dynamic = 'force-dynamic';
@@ -30,7 +31,7 @@ export default async function LoginPage({ searchParams }: { searchParams: { stal
              backgroundSize: '44px 44px',
            }} />
       <div className="relative flex flex-col md:flex-row w-[940px] max-w-[94vw] rounded-[5px] overflow-hidden shadow-2xl">
-        <div className="flex-[1.15] bg-white/5 backdrop-blur-sm px-11 py-12 text-white border-r border-white/10">
+        <div className="flex-[1.15] bg-white/5 backdrop-blur-sm px-11 py-12 text-white border-r border-white/10 flex flex-col">
           <div className="w-[46px] h-[46px] border-2 border-[#6fa8e0] rounded flex items-center justify-center
                           text-[19px] font-bold text-[#6fa8e0] mb-6">YL</div>
           <h1 className="text-[27px] font-semibold tracking-[3px]">{APP_NAME}</h1>
@@ -50,6 +51,14 @@ export default async function LoginPage({ searchParams }: { searchParams: { stal
                 {t}
               </div>
             ))}
+          </div>
+          <div className="mt-auto pt-8 flex flex-wrap items-center gap-2 text-[11px] text-[#7f96af]">
+            <span className="inline-flex items-center px-2 py-0.5 rounded-[2px] border border-white/15 bg-white/[0.06] font-mono text-[#a9c2dc]">
+              版本 {APP_VERSION}
+            </span>
+            {BUILD_DATE && (
+              <span className="font-mono">更新于 {BUILD_DATE}</span>
+            )}
           </div>
         </div>
 

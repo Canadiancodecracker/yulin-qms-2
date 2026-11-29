@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { APP_NAME, APP_SUB, can, type Role, type Permission } from '@/lib/constants';
+import { APP_VERSION, BUILD_DATE } from '@/lib/version';
 import { Icon, type IconName } from '@/components/icons';
 
 export interface NavBadge {
@@ -222,6 +223,10 @@ export function Shell({
               })}
             </div>
           ))}
+        </div>
+        <div className="noprint px-4 py-2 border-t border-white/10 text-[10px] text-[#63758b] font-mono truncate"
+             title={`${APP_VERSION}${BUILD_DATE ? ` · ${BUILD_DATE}` : ''}`}>
+          {APP_VERSION}{BUILD_DATE ? ` · ${BUILD_DATE}` : ''}
         </div>
       </nav>
       {open && <div className="fixed inset-0 bg-black/40 z-[400] md:hidden" onClick={() => setOpen(false)} />}
