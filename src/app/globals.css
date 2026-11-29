@@ -61,7 +61,15 @@
 }
 
 @media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
   .noprint, nav, header { display: none !important; }
-  body { background: #fff; }
+  html, body { height: auto !important; background: #fff !important; }
   main { overflow: visible !important; padding: 0 !important; }
+  .print-avoid-break { break-inside: avoid; page-break-inside: avoid; }
+  .card { break-inside: avoid; box-shadow: none !important; }
+  .tb th { position: static !important; }
+  a { color: inherit !important; text-decoration: none !important; }
 }

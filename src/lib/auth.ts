@@ -13,7 +13,7 @@ import { redirect } from 'next/navigation';
 import { SignJWT, jwtVerify } from 'jose';
 import bcrypt from 'bcryptjs';
 import { prisma } from './db';
-import { can, MAX_FAILED_ATTEMPTS, LOCK_MINUTES, type Permission, type Role } from './constants';
+import { can, HOME_PATH, MAX_FAILED_ATTEMPTS, LOCK_MINUTES, type Permission, type Role } from './constants';
 
 const COOKIE = 'yl_qms_session';
 const secret = () =>
@@ -117,6 +117,13 @@ export async function requireUser(): Promise<SessionUser> {
 export async function requirePermission(p: Permission): Promise<SessionUser> {
   const u = await requireUser();
   if (!can(u.role, p)) throw new Error(`权限不足：您的角色「${u.role}」无权执行该操作`);
+  return u;
+}
+
+/** 页面权限守卫：无权限时重定向回各角色对应的落地页（Server Component 中使用） */
+export async function requirePagePermission(p: Permission): Promise<SessionUser> {
+  const u = await requireUser();
+  if (!can(u.role, p)) redirect(HOME_PATH[u.role] ?? '/login');
   return u;
 }
 

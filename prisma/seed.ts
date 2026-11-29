@@ -767,6 +767,376 @@ async function main() {
     });
   }
 
+  /* ============================================================
+     多周期质量报告演示数据（以当前日期为基准，覆盖日报/周报/月报/年报及环比同比）
+     ============================================================ */
+  console.log('▸ 多周期质量报告演示数据（日/周/月/年）...');
+  const nowRef = new Date();
+  const todayUtc = new Date(Date.UTC(nowRef.getFullYear(), nowRef.getMonth(), nowRef.getDate(), 0, 0, 0));
+  const curY = todayUtc.getUTCFullYear();
+  const curM = todayUtc.getUTCMonth(); // 0-based
+  const dayBack = (days: number) => new Date(todayUtc.getTime() - days * 86400000);
+  const monthDayUtc = (year: number, month0: number, dayNum: number) => {
+    const maxD = new Date(Date.UTC(year, month0 + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(year, month0, Math.min(dayNum, maxD), 0, 0, 0));
+  };
+
+  interface ReportBatchSpec {
+    date: Date;
+    shift: '早' | '中' | '夜';
+    target: string;
+    status: string;
+    finalGrade?: string;
+    dcda: number;
+    ca: number;
+    mel: number;
+    lod: number;
+    wht?: number;
+    oos?: { no: string; paramCode: string; paramName: string; specText: string; value: number; unit: string; status: string; cause?: string; decision?: string };
+  }
+
+  const prevMonthY = curM === 0 ? curY - 1 : curY;
+  const prevMonth0 = curM === 0 ? 11 : curM - 1;
+  const rptSpecs: ReportBatchSpec[] = [
+    // 今日（日报）
+    { date: dayBack(0), shift: '早', target: '医药级', status: '已放行', dcda: 99.81, ca: 34, mel: 72, lod: 0.145 },
+    { date: dayBack(0), shift: '中', target: '优级品', status: '已放行', dcda: 99.74, ca: 112, mel: 215, lod: 0.210 },
+    { date: dayBack(0), shift: '夜', target: '医药级', status: '待放行', dcda: 99.72, ca: 128, mel: 410, lod: 0.192 }, // 非OOS降级(→优级品)
+    // 昨日（日报环比）
+    { date: dayBack(1), shift: '早', target: '电子级', status: '已放行', dcda: 99.88, ca: 18, mel: 45, lod: 0.095 },
+    { date: dayBack(1), shift: '中', target: '优+级', status: '已放行', dcda: 99.76, ca: 96, mel: 188, lod: 0.198 },
+    // 本周前几日（周报）
+    { date: dayBack(2), shift: '早', target: '医药级', status: '已放行', dcda: 99.79, ca: 41, mel: 86, lod: 0.158 },
+    { date: dayBack(2), shift: '夜', target: '优级品', status: '已放行', dcda: 99.69, ca: 148, mel: 312, lod: 0.238 },
+    { date: dayBack(3), shift: '早', target: '优+级', status: '已放行', finalGrade: '优级品', dcda: 99.68, ca: 168, mel: 390, lod: 0.242 }, // 非OOS降级已放行
+    { date: dayBack(4), shift: '中', target: '医药级', status: '已放行', dcda: 99.83, ca: 32, mel: 68, lod: 0.132 },
+    {
+      date: dayBack(5), shift: '夜', target: '优级品', status: '不合格', dcda: 99.41, ca: 175, mel: 290, lod: 0.252,
+      oos: {
+        no: `OOS-DCDA-${curY}-002`, paramCode: 'DCDA', paramName: '双氰胺含量',
+        specText: '≥99.50%（合格品，最低标准）', value: 99.41, unit: '%',
+        status: '已关闭', cause: '生产工艺问题', decision: '返工',
+      },
+    },
+    // 上周（周报环比）
+    { date: dayBack(8), shift: '早', target: '电子级', status: '已放行', dcda: 99.89, ca: 16, mel: 42, lod: 0.088 },
+    { date: dayBack(9), shift: '中', target: '医药级', status: '已放行', dcda: 99.78, ca: 38, mel: 82, lod: 0.162 },
+    { date: dayBack(10), shift: '夜', target: '优级品', status: '已放行', dcda: 99.71, ca: 135, mel: 268, lod: 0.224 },
+    { date: dayBack(11), shift: '早', target: '优+级', status: '已放行', dcda: 99.77, ca: 108, mel: 195, lod: 0.186 },
+    { date: dayBack(12), shift: '中', target: '医药级', status: '已放行', finalGrade: '优级品', dcda: 99.73, ca: 118, mel: 365, lod: 0.188 },
+    // 本月较早日期（月报）
+    { date: monthDayUtc(curY, curM, 3), shift: '早', target: '电子级', status: '已放行', dcda: 99.86, ca: 19, mel: 50, lod: 0.102 },
+    { date: monthDayUtc(curY, curM, 6), shift: '中', target: '医药级', status: '已放行', dcda: 99.80, ca: 36, mel: 78, lod: 0.148 },
+    { date: monthDayUtc(curY, curM, 10), shift: '夜', target: '优+级', status: '已放行', dcda: 99.75, ca: 115, mel: 220, lod: 0.205 },
+    {
+      date: monthDayUtc(curY, curM, 14), shift: '中', target: '优级品', status: '已放行', finalGrade: '合格品',
+      dcda: 99.45, ca: 215, mel: 420, lod: 0.278,
+      oos: {
+        no: `OOS-DCDA-${curY}-003`, paramCode: 'DCDA', paramName: '双氰胺含量',
+        specText: '≥99.50%（合格品，最低标准）', value: 99.45, unit: '%',
+        status: '已关闭', cause: '设备问题', decision: '降级',
+      },
+    },
+    // 上月（月报环比）
+    { date: monthDayUtc(prevMonthY, prevMonth0, 4), shift: '早', target: '电子级', status: '已放行', dcda: 99.87, ca: 17, mel: 44, lod: 0.094 },
+    { date: monthDayUtc(prevMonthY, prevMonth0, 9), shift: '中', target: '医药级', status: '已放行', dcda: 99.79, ca: 42, mel: 88, lod: 0.165 },
+    { date: monthDayUtc(prevMonthY, prevMonth0, 15), shift: '夜', target: '优+级', status: '已放行', dcda: 99.72, ca: 124, mel: 245, lod: 0.218 },
+    { date: monthDayUtc(prevMonthY, prevMonth0, 20), shift: '早', target: '优级品', status: '已放行', dcda: 99.68, ca: 152, mel: 330, lod: 0.246 },
+    { date: monthDayUtc(prevMonthY, prevMonth0, 25), shift: '中', target: '医药级', status: '已放行', finalGrade: '优级品', dcda: 99.71, ca: 132, mel: 440, lod: 0.195 },
+    // 本年其他季度（年报 APQR）
+    { date: monthDayUtc(curY, 0, 18), shift: '早', target: '医药级', status: '已放行', dcda: 99.82, ca: 35, mel: 74, lod: 0.142 },
+    { date: monthDayUtc(curY, 2, 14), shift: '中', target: '电子级', status: '已放行', dcda: 99.88, ca: 15, mel: 40, lod: 0.086 },
+    { date: monthDayUtc(curY, 4, 21), shift: '夜', target: '优+级', status: '已放行', dcda: 99.74, ca: 118, mel: 235, lod: 0.212 },
+    { date: monthDayUtc(curY, 8, 12), shift: '早', target: '优级品', status: '已放行', dcda: 99.70, ca: 142, mel: 295, lod: 0.232 },
+    // 上年同期（年报 APQR 同比）
+    { date: monthDayUtc(curY - 1, 2, 16), shift: '早', target: '电子级', status: '已放行', dcda: 99.84, ca: 21, mel: 52, lod: 0.112 },
+    { date: monthDayUtc(curY - 1, 5, 19), shift: '中', target: '医药级', status: '已放行', dcda: 99.76, ca: 44, mel: 91, lod: 0.172 },
+    { date: monthDayUtc(curY - 1, 8, 11), shift: '夜', target: '优+级', status: '已放行', finalGrade: '优级品', dcda: 99.66, ca: 162, mel: 410, lod: 0.248 },
+    {
+      date: monthDayUtc(curY - 1, 10, 15), shift: '中', target: '优级品', status: '不合格', dcda: 99.38, ca: 188, mel: 350, lod: 0.264,
+      oos: {
+        no: `OOS-DCDA-${curY - 1}-001`, paramCode: 'DCDA', paramName: '双氰胺含量',
+        specText: '≥99.50%（合格品，最低标准）', value: 99.38, unit: '%',
+        status: '已关闭', cause: '原料问题', decision: '返工',
+      },
+    },
+  ];
+
+  for (let idx = 0; idx < rptSpecs.length; idx++) {
+    const s = rptSpecs[idx];
+    const seq = idx + 1;
+    const code = `NX-RPT-${pad(seq, 3)}`;
+    const ymd = s.date.toISOString().slice(0, 10);
+    const analystRow = idx % 2 === 0 ? analyst : analyst2;
+
+    const batch = await prisma.batch.create({
+      data: {
+        code,
+        productId: product.id,
+        targetGrade: s.target,
+        finalGrade: s.finalGrade ?? null,
+        workshop: WORKSHOPS[idx % 2],
+        line: LINES[idx % 2],
+        shift: s.shift,
+        team: TEAMS[idx % 3],
+        quantityTon: Number((20 + (idx % 6) * 1.1).toFixed(1)),
+        prodDate: s.date,
+        materialLot: `MTR-RPT-${pad(seq, 3)}`,
+        interLot: `INT-RPT-${pad(seq, 3)}`,
+        subLotCount: 2,
+        specVersionId: specVersion.id,
+        status: s.status,
+        submittedById: analystRow.id,
+        submittedAt: new Date(`${ymd}T11:30:00Z`),
+        reviewedById: s.status !== '待审核' ? supervisor.id : null,
+        reviewedAt: s.status !== '待审核' ? new Date(`${ymd}T13:15:00Z`) : null,
+        releasedById: s.status === '已放行' ? manager.id : null,
+        releasedAt: s.status === '已放行' ? new Date(`${ymd}T15:00:00Z`) : null,
+      },
+    });
+
+    const plan = makePlan(s.target, 30 + seq);
+    for (const p of PARAMS) {
+      await prisma.testPlanItem.create({
+        data: { batchId: batch.id, paramCode: p.code, selected: plan[p.code] },
+      });
+    }
+
+    const vals: Record<string, number | string> = {
+      APPR: '白色结晶',
+      DCDA: s.dcda,
+      LOD: s.lod,
+      ASH: 0.011,
+      CA: s.ca,
+      MEL: s.mel,
+      WHT: s.wht ?? 86.4,
+      MP: 210.4,
+      NTU: s.target === '电子级' ? 3.2 : s.target === '医药级' ? 9.8 : 42.0,
+      UREA: 140,
+      THIO: 35,
+      GUAN: 65,
+      BLK: s.target === '电子级' ? 1 : 2,
+    };
+
+    for (const p of PARAMS) {
+      if (!plan[p.code]) continue;
+      const v = vals[p.code];
+      await prisma.testResult.create({
+        data: {
+          batchId: batch.id,
+          paramCode: p.code,
+          rawValue: typeof v === 'number' ? v : null,
+          textValue: typeof v === 'string' ? v : null,
+          roundedValue: typeof v === 'number' ? Number(v.toFixed(p.roundDigits)) : null,
+          round: 1,
+          resultType: '首检',
+          isReportable: true,
+          analystId: analystRow.id,
+          testedAt: s.date,
+          instrument: p.instrument,
+          method: p.method,
+          durationH: p.durationH,
+        },
+      });
+    }
+
+    if (s.status === '已放行') {
+      coaSeq++;
+      const retest = new Date(s.date);
+      retest.setFullYear(retest.getFullYear() + 2);
+      const releaseAt = new Date(`${ymd}T15:00:00Z`);
+      await prisma.cOA.create({
+        data: {
+          no: `COA-DCDA-${s.date.getUTCFullYear()}-${pad(coaSeq, 6)}`,
+          batchId: batch.id,
+          grade: s.finalGrade ?? s.target,
+          templateName: '标准COA',
+          issuedAt: releaseAt,
+          approvedById: manager.id,
+          retestDate: retest,
+        },
+      });
+      await prisma.workflowEvent.create({
+        data: {
+          batchId: batch.id,
+          action: '批准放行',
+          fromStatus: '待放行',
+          toStatus: '已放行',
+          actorId: manager.id,
+          signed: true,
+          createdAt: releaseAt,
+        },
+      });
+      await prisma.auditLog.create({
+        data: {
+          at: releaseAt,
+          actorId: manager.id,
+          actorName: manager.name,
+          actorRole: 'QC&QA经理',
+          action: '批准放行',
+          targetType: '批次',
+          targetRef: batch.code,
+          oldValue: '待放行',
+          newValue: '已放行',
+          reason: s.finalGrade ? `批准降级按 ${s.finalGrade} 放行` : '',
+          signed: true,
+          ip: '192.168.10.12',
+          device: '办公终端 (macOS)',
+        },
+      });
+    }
+
+    if (s.oos) {
+      const o = await prisma.oOS.create({
+        data: {
+          no: s.oos.no,
+          batchId: batch.id,
+          paramCode: s.oos.paramCode,
+          paramName: s.oos.paramName,
+          specText: s.oos.specText,
+          originalValue: s.oos.value,
+          unit: s.oos.unit,
+          foundAt: new Date(`${ymd}T11:20:00Z`),
+          status: s.oos.status,
+          phase: s.oos.status === '已关闭' ? '关闭' : '实验室调查',
+          ownerId: supervisor.id,
+          causeCategory: s.oos.cause ?? null,
+          conclusion: s.oos.cause ? `经调查确认为${s.oos.cause}，已落实纠正预防措施并闭环。` : null,
+          decision: s.oos.decision ?? null,
+          decidedById: s.oos.decision ? manager.id : null,
+          decidedAt: s.oos.decision ? new Date(`${ymd}T16:30:00Z`) : null,
+        },
+      });
+      await prisma.oOSStep.create({
+        data: {
+          oosId: o.id,
+          at: new Date(`${ymd}T11:20:00Z`),
+          actorName: analystRow.name,
+          action: '系统自动触发 OOS',
+          note: `检测值 ${s.oos.value}${s.oos.unit} 不符合 ${s.oos.specText}`,
+        },
+      });
+      if (s.oos.decision) {
+        await prisma.oOSStep.create({
+          data: {
+            oosId: o.id,
+            at: new Date(`${ymd}T16:30:00Z`),
+            actorName: manager.name,
+            action: `QA最终决定：${s.oos.decision}`,
+            note: `根因分类：${s.oos.cause ?? '—'}，OOS 调查关闭`,
+          },
+        });
+      }
+    }
+  }
+
+  /* 多周期原料检测演示数据（石灰氮 + 二氧化碳气体，覆盖今日/本周/本月/上月/本年/上年） */
+  const rawRptShd: { date: Date; an: number; fc: number; sr: number; status: string; disp: string; note?: string }[] = [
+    { date: dayBack(0), an: 23.3, fc: 0.19, sr: 3.4, status: '合格', disp: '准用' },
+    { date: dayBack(1), an: 23.0, fc: 0.22, sr: 3.7, status: '合格', disp: '准用' },
+    { date: dayBack(2), an: 22.9, fc: 0.33, sr: 3.6, status: '不合格', disp: '让步使用', note: '游离电石 0.33% 超标，限量掺用≤25%。' },
+    { date: dayBack(4), an: 23.5, fc: 0.17, sr: 3.1, status: '合格', disp: '准用' },
+    { date: dayBack(9), an: 21.7, fc: 0.23, sr: 3.9, status: '不合格', disp: '退库处理', note: '有效氮 21.7% 低于 22% 下限，退库处理。' },
+    { date: dayBack(10), an: 23.2, fc: 0.20, sr: 3.3, status: '合格', disp: '准用' },
+    { date: monthDayUtc(curY, curM, 5), an: 23.4, fc: 0.18, sr: 3.2, status: '合格', disp: '准用' },
+    { date: monthDayUtc(prevMonthY, prevMonth0, 12), an: 22.8, fc: 0.21, sr: 3.8, status: '合格', disp: '准用' },
+    { date: monthDayUtc(prevMonthY, prevMonth0, 22), an: 21.6, fc: 0.25, sr: 4.0, status: '不合格', disp: '退库处理', note: '有效氮偏低，退库。' },
+    { date: monthDayUtc(curY - 1, 6, 15), an: 23.1, fc: 0.20, sr: 3.5, status: '合格', disp: '准用' },
+  ];
+
+  for (let idx = 0; idx < rawRptShd.length; idx++) {
+    const r = rawRptShd[idx];
+    const ymd = r.date.toISOString().slice(0, 10);
+    const code = `SHD-RPT-${ymd.replace(/-/g, '')}-${two(idx + 1)}`;
+    const lot = await prisma.rawLot.create({
+      data: {
+        code,
+        materialId: rawMats.CACN2.id,
+        lotNo: code,
+        prodDate: r.date,
+        workshop: '一车间 电石炉工段',
+        qty: 30,
+        status: r.status,
+        enteredById: analyst.id,
+        enteredAt: r.date,
+        reviewedById: supervisor.id,
+        reviewedAt: r.date,
+        verdict: r.status,
+        disposition: r.disp,
+        reviewNote: r.note ?? null,
+      },
+    });
+    for (const [pcode, val] of [['AN', r.an], ['FC', r.fc], ['SR', r.sr]] as const) {
+      const p = SHD_P.find((x) => x.code === pcode)!;
+      const j = jd(p.direction, val, p.limitLow, p.limitHigh, p.warnLow, p.warnHigh, p.roundDigits);
+      await prisma.rawResult.create({
+        data: {
+          lotId: lot.id,
+          paramId: rawMats.CACN2.params[pcode],
+          value: val,
+          rounded: j.rounded,
+          verdict: j.verdict,
+          round: 1,
+          isReportable: true,
+          analystId: analyst.id,
+          testedAt: r.date,
+        },
+      });
+    }
+  }
+
+  const rawRptCo2: { date: Date; shift: '早' | '中' | '夜'; pur: number }[] = [
+    { date: dayBack(0), shift: '早', pur: 99.6 },
+    { date: dayBack(0), shift: '中', pur: 99.5 },
+    { date: dayBack(1), shift: '早', pur: 99.4 },
+    { date: dayBack(3), shift: '夜', pur: 98.7 }, // 二氧化碳纯度超标
+    { date: dayBack(8), shift: '早', pur: 99.5 },
+    { date: dayBack(10), shift: '中', pur: 99.6 },
+    { date: monthDayUtc(curY, curM, 6), shift: '早', pur: 99.5 },
+    { date: monthDayUtc(prevMonthY, prevMonth0, 14), shift: '早', pur: 99.4 },
+    { date: monthDayUtc(curY - 1, 6, 15), shift: '早', pur: 99.3 },
+  ];
+
+  for (let idx = 0; idx < rawRptCo2.length; idx++) {
+    const r = rawRptCo2[idx];
+    const ymd = r.date.toISOString().slice(0, 10);
+    const j = jd('ge', r.pur, CO2_P.limitLow, null, CO2_P.warnLow, null, CO2_P.roundDigits);
+    const status = j.verdict === '超标' ? '不合格' : '合格';
+    const code = `CO2-RPT-${ymd.replace(/-/g, '')}-${r.shift}-${two(idx + 1)}`;
+    const lot = await prisma.rawLot.create({
+      data: {
+        code,
+        materialId: rawMats.CO2.id,
+        lotNo: `${ymd} ${r.shift}班`,
+        prodDate: r.date,
+        shift: r.shift,
+        workshop: '二车间 制气工段',
+        qty: 4400,
+        status,
+        enteredById: analyst2.id,
+        enteredAt: r.date,
+        reviewedById: supervisor.id,
+        reviewedAt: r.date,
+        verdict: status,
+        disposition: j.verdict === '超标' ? '退库处理' : '准用',
+        reviewNote: j.verdict === '超标' ? `纯度 ${r.pur}% 低于 99% 下限，该时段气体已切出。` : null,
+      },
+    });
+    await prisma.rawResult.create({
+      data: {
+        lotId: lot.id,
+        paramId: rawMats.CO2.params.PUR,
+        value: r.pur,
+        rounded: j.rounded,
+        verdict: j.verdict,
+        round: 1,
+        isReportable: true,
+        analystId: analyst2.id,
+        testedAt: r.date,
+      },
+    });
+  }
+
   console.log('▸ 通知 ...');
   for (const n of [
     { type: '待审核', level: 'info', message: '批次 NX-2026-S1-P028 已提交，等待审核', roles: '化验室主任,QC&QA经理', link: '/review' },

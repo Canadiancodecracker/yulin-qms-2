@@ -187,6 +187,7 @@ export type Permission =
   | 'stockAdjust'  // 盘点调整、冻结解冻
   | 'users'        // 账号管理：建账号、改资料、停用、重置密码、解锁
   | 'userRole'     // 变更角色 —— 质量责任，不归 IT
+  | 'qualityReport' // 综合质量回顾与管理报告 —— 仅 QC&QA 经理可见
   | 'audit';
 
 export const PERMISSIONS: Record<Role, Permission[]> = {
@@ -212,6 +213,7 @@ export const PERMISSIONS: Record<Role, Permission[]> = {
     /* 经理能看全部库存与出库单，但**不发货** ——
        质量放行和货物发出是两回事，发货由仓库执行，经理只监督。 */
     'stockView', 'stockAll',
+    'qualityReport',
     'users', 'userRole', 'audit',
   ],
   销售人员: [

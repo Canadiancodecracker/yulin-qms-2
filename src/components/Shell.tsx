@@ -115,6 +115,14 @@ function navFor(role: Role, b: NavBadge): Group[] {
       ['/analysis/shift', '班次 / 车间对比', 'factory', 'trend'],
       ['/analysis/monthly', '月度统计', 'calendar', 'trend'],
     ] },
+    ...(can(role, 'qualityReport')
+      ? [{
+          title: '质量报告',
+          items: [
+            ['/reports/quality', '综合质量回顾与管理报告', 'doc', 'qualityReport'] as Item,
+          ],
+        }]
+      : []),
     { title: '仓库', items: [
       ['/stock', '仓库总览', 'warehouse', 'stockView'],
       ['/stock/orders', '出库单', 'shipout', 'stockView', b.ship],

@@ -1,23 +1,31 @@
 import Link from 'next/link';
-import { prisma } from '@/lib/db';
 import { requirePermission } from '@/lib/auth';
-import { getParams, getReportValuesBulk, evaluateBatches, getCurrentSpecVersion, getSpecIndex } from '@/lib/queries';
+import {
+  getParams, getBatchesByDateRange, getReportValuesBulk, evaluateBatches,
+  getCurrentSpecVersion, getSpecIndex,
+} from '@/lib/queries';
 import { stats, capability, capabilityLevel, judge, specText, getSpec } from '@/lib/engine';
 import { GRADES } from '@/lib/constants';
-import { Card, PageTitle, Tag, Hint, Kpi } from '@/components/ui';
+import { Card, PageTitle, Tag, Hint, Kpi, Empty } from '@/components/ui';
 import { BarChart } from '@/components/charts';
 import { FilterBar } from '@/components/actions-ui';
 
 export const dynamic = 'force-dynamic';
 
-export default async function Overview({ searchParams }: { searchParams: { grade?: string } }) {
+export default async function Overview({
+  searchParams,
+}: {
+  searchParams: { grade?: string; from?: string; to?: string };
+}) {
   await requirePermission('trend');
   const grade = searchParams.grade ?? '优级品';
+  const from = searchParams.from ?? '';
+  const to = searchParams.to ?? '';
 
   const params = await getParams();
   const specVersion = await getCurrentSpecVersion();
   const specIndex = await getSpecIndex(specVersion.id);
-  const batches = await prisma.batch.findMany({ orderBy: { prodDate: 'asc' } });
+  const batches = await getBatchesByDateRange({ from: from || undefined, to: to || undefined });
   const values = await getReportValuesBulk(batches.map((b) => b.id));
   const evals = await evaluateBatches(batches, params);
 
@@ -31,10 +39,25 @@ export default async function Overview({ searchParams }: { searchParams: { grade
   for (const b of tested) { const g = evals[b.id].achieved; if (g) gradeCount[g]++; else ungraded++; }
 
   const numeric = params.filter((p) => p.direction !== 'text' && p.inTrend);
+  const paramRows = numeric
+    .map((p) => {
+      const arr = batches.map((b) => values[b.id]?.[p.code]).filter((v): v is number => typeof v === 'number');
+      const st = stats(arr);
+      if (!st) return null;
+      const spec = getSpec(specIndex, grade, p.code);
+      const cap = st.n >= 2 ? capability(p, spec, arr) : null;
+      const fails = arr.filter((v) => judge(p, v, spec).verdict === '超标').length;
+      const warns = arr.filter((v) => judge(p, v, spec).verdict === '预警').length;
+      const lvl = cap ? capabilityLevel(cap.Cpk) : null;
+      return { p, st, spec, cap, fails, warns, lvl };
+    })
+    .filter((row): row is NonNullable<typeof row> => row !== null);
+
+  const rangeNote = from || to ? ` · 筛选日期 ${from || '不限'} ~ ${to || '不限'}` : '';
 
   return (
     <>
-      <PageTitle title="成品质量总览" sub={`规格版本 ${specVersion.code} ${specVersion.version}`} />
+      <PageTitle title="成品质量总览" sub={`规格版本 ${specVersion.code} ${specVersion.version}${rangeNote}`} />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-3.5">
         <Kpi label="已完成检验批次" value={tested.length} sub={`共 ${batches.length} 批`} />
         <Kpi label="达到目标等级" value={passed} tone="ok"
@@ -44,58 +67,64 @@ export default async function Overview({ searchParams }: { searchParams: { grade
       </div>
 
       <Card title="按规格等级统计各检验项目" noPad>
-        <FilterBar fields={[{ name: 'grade', label: '规格等级', type: 'select', options: [...GRADES], value: grade }]} />
-        <div className="tbwrap">
-          <table className="tb">
-            <thead><tr>
-              <th>检验项目</th><th>规格({grade})</th><th className="num">N</th><th className="num">平均值</th>
-              <th className="num">最小</th><th className="num">最大</th><th className="num">极差</th><th className="num">标准差</th>
-              <th className="num">中位数</th><th className="num">P25</th><th className="num">P75</th><th className="num">CV%</th>
-              <th className="num">CPU / CPL</th><th className="num">Cpk</th><th>过程能力</th><th>超标 / 预警</th>
-            </tr></thead>
-            <tbody>
-              {numeric.map((p) => {
-                const arr = batches.map((b) => values[b.id]?.[p.code]).filter((v): v is number => typeof v === 'number');
-                const st = stats(arr);
-                if (!st) return null;
-                const spec = getSpec(specIndex, grade, p.code);
-                const cap = capability(p, spec, arr);
-                const fails = arr.filter((v) => judge(p, v, spec).verdict === '超标').length;
-                const warns = arr.filter((v) => judge(p, v, spec).verdict === '预警').length;
-                const lvl = cap ? capabilityLevel(cap.Cpk) : null;
-                return (
-                  <tr key={p.code}>
-                    <td><b>{p.name}</b></td>
-                    <td className="font-mono">{specText(p, spec)}</td>
-                    <td className="num">{st.n}</td>
-                    <td className="num">{st.mean.toFixed(p.showDigits)}</td>
-                    <td className="num">{st.min.toFixed(p.showDigits)}</td>
-                    <td className="num">{st.max.toFixed(p.showDigits)}</td>
-                    <td className="num">{st.range.toFixed(p.showDigits)}</td>
-                    <td className="num">{st.sd.toFixed(p.showDigits + 1)}</td>
-                    <td className="num">{st.median.toFixed(p.showDigits)}</td>
-                    <td className="num">{st.p25.toFixed(p.showDigits)}</td>
-                    <td className="num">{st.p75.toFixed(p.showDigits)}</td>
-                    <td className="num">{st.cv.toFixed(2)}</td>
-                    <td className="num">
-                      {cap ? [
-                        cap.CPU !== undefined ? `CPU ${cap.CPU.toFixed(2)}` : null,
-                        cap.CPL !== undefined ? `CPL ${cap.CPL.toFixed(2)}` : null,
-                      ].filter(Boolean).join(' / ') : '—'}
-                    </td>
-                    <td className="num"><b>{cap ? cap.Cpk.toFixed(2) : '—'}</b></td>
-                    <td>{lvl ? <Tag tone={lvl.tone}>{lvl.label}</Tag> : <Tag tone="mute">不适用</Tag>}</td>
-                    <td>
-                      {fails > 0 && <Tag tone="bad">{fails} 超标</Tag>}{' '}
-                      {warns > 0 && <Tag tone="warn">{warns} 预警</Tag>}
-                      {!fails && !warns && <Tag tone="ok">全部合格</Tag>}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <FilterBar fields={[
+          { name: 'grade', label: '规格等级', type: 'select', options: [...GRADES], value: grade },
+          { name: 'from', label: '起始日期', type: 'date', value: from },
+          { name: 'to', label: '结束日期', type: 'date', value: to },
+        ]} />
+        {paramRows.length === 0 ? (
+          <Empty>该筛选条件下无数据</Empty>
+        ) : (
+          <div className="tbwrap">
+            <table className="tb">
+              <thead><tr>
+                <th>检验项目</th><th>规格({grade})</th><th className="num">N</th><th className="num">平均值</th>
+                <th className="num">最小</th><th className="num">最大</th><th className="num">极差</th><th className="num">标准差</th>
+                <th className="num">中位数</th><th className="num">P25</th><th className="num">P75</th><th className="num">CV%</th>
+                <th className="num">CPU / CPL</th><th className="num">Cpk</th><th>过程能力</th><th>超标 / 预警</th>
+              </tr></thead>
+              <tbody>
+                {paramRows.map(({ p, st, spec, cap, fails, warns, lvl }) => {
+                  const hasSpread = st.n >= 2;
+                  return (
+                    <tr key={p.code}>
+                      <td><b>{p.name}</b></td>
+                      <td className="font-mono">{specText(p, spec)}</td>
+                      <td className="num">{st.n}</td>
+                      <td className="num">{st.mean.toFixed(p.showDigits)}</td>
+                      <td className="num">{st.min.toFixed(p.showDigits)}</td>
+                      <td className="num">{st.max.toFixed(p.showDigits)}</td>
+                      <td className="num">{st.range.toFixed(p.showDigits)}</td>
+                      <td className="num">{hasSpread ? st.sd.toFixed(p.showDigits + 1) : '—'}</td>
+                      <td className="num">{st.median.toFixed(p.showDigits)}</td>
+                      <td className="num">{st.p25.toFixed(p.showDigits)}</td>
+                      <td className="num">{st.p75.toFixed(p.showDigits)}</td>
+                      <td className="num">{hasSpread && Number.isFinite(st.cv) ? st.cv.toFixed(2) : '—'}</td>
+                      <td className="num">
+                        {cap ? [
+                          cap.Cp !== undefined ? `Cp ${cap.Cp.toFixed(2)}` : null,
+                          cap.CPU !== undefined ? `CPU ${cap.CPU.toFixed(2)}` : null,
+                          cap.CPL !== undefined ? `CPL ${cap.CPL.toFixed(2)}` : null,
+                        ].filter(Boolean).join(' / ') : '—'}
+                      </td>
+                      <td className="num"><b>{cap ? cap.Cpk.toFixed(2) : '—'}</b></td>
+                      <td>
+                        {lvl ? <Tag tone={lvl.tone}>{lvl.label}</Tag>
+                          : !hasSpread ? <Tag tone="mute">样本不足</Tag>
+                          : <Tag tone="mute">不适用</Tag>}
+                      </td>
+                      <td>
+                        {fails > 0 && <Tag tone="bad">{fails} 超标</Tag>}{' '}
+                        {warns > 0 && <Tag tone="warn">{warns} 预警</Tag>}
+                        {!fails && !warns && <Tag tone="ok">全部合格</Tag>}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </Card>
 
       <Hint tone="warn">

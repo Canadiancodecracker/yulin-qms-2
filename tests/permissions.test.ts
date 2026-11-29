@@ -73,6 +73,12 @@ describe('QC&QA 经理：质量最终责任人', () => {
       expect(can(r, 'userRole'), r).toBe(false);
     }
   });
+  it('是唯一能访问综合质量回顾与管理报告的人', () => {
+    expect(can(R, 'qualityReport')).toBe(true);
+    for (const r of ROLES.filter((x) => x !== R)) {
+      expect(can(r, 'qualityReport'), r).toBe(false);
+    }
+  });
 });
 
 describe('销售人员：只对外，看不到内部过程', () => {

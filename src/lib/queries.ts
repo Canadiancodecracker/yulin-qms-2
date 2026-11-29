@@ -141,6 +141,23 @@ export async function evaluateBatches(
   return out;
 }
 
+/** 按生产日期区间查询成品批次（与趋势分析一致的含首尾闭合区间，避免 N+1） */
+export async function getBatchesByDateRange(filter: { from?: string; to?: string } = {}) {
+  const where: Record<string, unknown> = {};
+  const fromDate = filter.from ? new Date(filter.from) : null;
+  const toDate = filter.to ? new Date(`${filter.to}T23:59:59`) : null;
+  const validFrom = fromDate && !Number.isNaN(fromDate.getTime()) ? fromDate : null;
+  const validTo = toDate && !Number.isNaN(toDate.getTime()) ? toDate : null;
+
+  if (validFrom || validTo) {
+    where.prodDate = {
+      ...(validFrom ? { gte: validFrom } : {}),
+      ...(validTo ? { lte: validTo } : {}),
+    };
+  }
+  return prisma.batch.findMany({ where, orderBy: { prodDate: 'asc' } });
+}
+
 /** 趋势 / SPC 用序列 */
 export interface SeriesPoint {
   batchCode: string; prodDate: Date; shift: string; workshop: string; team: string;
@@ -191,4 +208,72 @@ export async function getSpecRow(versionId: string, grade: string, code: string)
   return prisma.specification.findUnique({
     where: { versionId_gradeName_paramCode: { versionId, gradeName: grade, paramCode: code } },
   });
+}
+
+/** 综合质量回顾报告：单窗口批量查询（批次 + 样品时间 + OOS + 原料），无 N+1 */
+export async function getQualityReportWindow(start: Date, end: Date) {
+  const [batches, oosRows, rawMaterials, rawLots] = await Promise.all([
+    prisma.batch.findMany({
+      where: { prodDate: { gte: start, lte: end } },
+      orderBy: [{ prodDate: 'asc' }, { code: 'asc' }],
+      include: {
+        releasedBy: { select: { name: true } },
+        reviewedBy: { select: { name: true } },
+        samples: { select: { sampledAt: true, type: true }, orderBy: { sampledAt: 'asc' } },
+      },
+    }),
+    prisma.oOS.findMany({
+      where: {
+        OR: [
+          { foundAt: { gte: start, lte: end } },
+          { batch: { prodDate: { gte: start, lte: end } } },
+        ],
+      },
+      orderBy: { foundAt: 'desc' },
+      include: {
+        batch: { select: { id: true, code: true, prodDate: true, status: true, targetGrade: true, finalGrade: true } },
+        owner: { select: { name: true } },
+        decidedBy: { select: { name: true } },
+      },
+    }),
+    prisma.rawMaterial.findMany({
+      orderBy: { order: 'asc' },
+      include: { params: { orderBy: { order: 'asc' } } },
+    }),
+    prisma.rawLot.findMany({
+      where: { prodDate: { gte: start, lte: end } },
+      orderBy: { prodDate: 'asc' },
+      include: {
+        material: true,
+        results: { where: { isReportable: true }, include: { param: true } },
+      },
+    }),
+  ]);
+
+  return { batches, oosRows, rawMaterials, rawLots };
+}
+
+/** 批量查询指定批次的全部检测轮次（首检 + 复检 + 更正），保留原始值用于 OOS/异常回顾 */
+export async function getTestResultRoundsBulk(batchIds: string[]) {
+  if (!batchIds.length) return {};
+  const rows = await prisma.testResult.findMany({
+    where: { batchId: { in: batchIds } },
+    orderBy: [{ round: 'asc' }, { testedAt: 'asc' }],
+    select: {
+      batchId: true,
+      paramCode: true,
+      round: true,
+      resultType: true,
+      rawValue: true,
+      textValue: true,
+      isReportable: true,
+      testedAt: true,
+    },
+  });
+  const out: Record<string, typeof rows> = {};
+  for (const r of rows) {
+    const key = `${r.batchId}:${r.paramCode}`;
+    (out[key] ??= []).push(r);
+  }
+  return out;
 }
