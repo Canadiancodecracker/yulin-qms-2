@@ -3,6 +3,7 @@ import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { can } from '@/lib/constants';
 import { Shell } from '@/components/Shell';
+import { AiAssistant } from '@/components/AiAssistant';
 import { logoutAction } from '../actions';
 
 export const dynamic = 'force-dynamic';
@@ -44,6 +45,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       logout={logoutAction}
     >
       {children}
+      <AiAssistant role={user.role} userName={user.name} />
     </Shell>
   );
 }

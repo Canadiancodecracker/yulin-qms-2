@@ -277,3 +277,198 @@ export async function getTestResultRoundsBulk(batchIds: string[]) {
   }
   return out;
 }
+
+/* ============================================================
+   AI 质量助手 —— 按角色严格隔离的批量查询（无 N+1）
+   ============================================================ */
+
+export async function getAiQualitySnapshot(includeInventory: boolean) {
+  const [params, specVersion, batches, oosRows, rawLots, stockLots, pendingShips] = await Promise.all([
+    getParams(),
+    getCurrentSpecVersion(),
+    prisma.batch.findMany({
+      orderBy: { prodDate: 'desc' },
+      take: 60,
+      select: {
+        id: true, code: true, targetGrade: true, finalGrade: true,
+        workshop: true, shift: true, quantityTon: true, prodDate: true,
+        specVersionId: true, status: true, releasedAt: true,
+      },
+    }),
+    prisma.oOS.findMany({
+      orderBy: { foundAt: 'desc' },
+      take: 15,
+      include: {
+        batch: { select: { code: true } },
+        owner: { select: { name: true } },
+        decidedBy: { select: { name: true } },
+      },
+    }),
+    prisma.rawLot.findMany({
+      orderBy: { prodDate: 'desc' },
+      take: 30,
+      include: {
+        material: { select: { code: true, name: true, unit: true } },
+        results: { where: { isReportable: true }, include: { param: { select: { code: true, name: true, unit: true } } } },
+      },
+    }),
+    includeInventory
+      ? prisma.stockLot.findMany({
+          where: { status: '在库' },
+          select: { code: true, grade: true, qtyIn: true, qtyOut: true, qtyLock: true, location: true, batch: { select: { code: true } } },
+        })
+      : Promise.resolve([]),
+    includeInventory
+      ? prisma.shipmentOrder.count({ where: { status: '待出库' } })
+      : Promise.resolve(0),
+  ]);
+
+  const [specIndex, values, evals] = await Promise.all([
+    getSpecIndex(specVersion.id),
+    getReportValuesBulk(batches.map((b) => b.id)),
+    evaluateBatches(batches, params),
+  ]);
+
+  return { params, specVersion, specIndex, batches, values, evals, oosRows, rawLots, stockLots, pendingShips };
+}
+
+export async function getAiAnalystSnapshot() {
+  const [params, specVersion, pendingBatches, pendingRawLots, rawMaterials] = await Promise.all([
+    getParams(),
+    getCurrentSpecVersion(),
+    prisma.batch.findMany({
+      where: { status: { in: ['待取样', '已取样', '待分配', '检验中', '已退回', '复检中'] } },
+      orderBy: { prodDate: 'desc' },
+      take: 20,
+      select: {
+        id: true, code: true, targetGrade: true, workshop: true, shift: true,
+        prodDate: true, specVersionId: true, status: true,
+      },
+    }),
+    prisma.rawLot.findMany({
+      where: { status: { in: ['待检验', '检验中', '已退回'] } },
+      orderBy: { prodDate: 'desc' },
+      take: 15,
+      include: {
+        material: { select: { code: true, name: true } },
+        results: { where: { isReportable: true }, include: { param: { select: { code: true, name: true, unit: true } } } },
+      },
+    }),
+    prisma.rawMaterial.findMany({
+      orderBy: { order: 'asc' },
+      include: { params: { orderBy: { order: 'asc' } } },
+    }),
+  ]);
+
+  const [specIndex, values, evals] = await Promise.all([
+    getSpecIndex(specVersion.id),
+    getReportValuesBulk(pendingBatches.map((b) => b.id)),
+    evaluateBatches(pendingBatches, params),
+  ]);
+
+  return { params, specVersion, specIndex, pendingBatches, values, evals, pendingRawLots, rawMaterials };
+}
+
+export async function getAiSalesSnapshot(userId: string) {
+  const [params, releasedBatches, stockLots, customers, myOrders] = await Promise.all([
+    getParams(),
+    prisma.batch.findMany({
+      where: { status: '已放行' },
+      orderBy: { prodDate: 'desc' },
+      take: 30,
+      select: {
+        id: true, code: true, targetGrade: true, finalGrade: true,
+        prodDate: true, quantityTon: true, releasedAt: true,
+        coas: { select: { no: true, grade: true, issuedAt: true }, take: 1 },
+      },
+    }),
+    prisma.stockLot.findMany({
+      where: { status: '在库' },
+      orderBy: { inAt: 'desc' },
+      select: {
+        code: true, grade: true, qtyIn: true, qtyOut: true, qtyLock: true, location: true,
+        batch: { select: { id: true, code: true, prodDate: true } },
+      },
+    }),
+    prisma.customer.findMany({
+      where: { active: true },
+      include: { limits: true },
+    }),
+    /* 销售员严格只能看到自己提交的出库单 */
+    prisma.shipmentOrder.findMany({
+      where: { requestedById: userId },
+      orderBy: { requestedAt: 'desc' },
+      take: 20,
+      include: {
+        lines: { include: { stockLot: { select: { code: true, grade: true, batch: { select: { code: true } } } } } },
+      },
+    }),
+  ]);
+
+  const batchIds = Array.from(
+    new Set([...releasedBatches.map((b) => b.id), ...stockLots.map((s) => s.batch.id)]),
+  );
+  /* getReportValuesBulk 严格仅取 isReportable = true 的正式报告值 */
+  const reportableValues = await getReportValuesBulk(batchIds);
+
+  return { params, releasedBatches, reportableValues, stockLots, customers, myOrders };
+}
+
+export async function getAiWarehouseSnapshot() {
+  const [stockLots, orders, moves] = await Promise.all([
+    prisma.stockLot.findMany({
+      where: { status: { in: ['在库', '冻结'] } },
+      orderBy: { inAt: 'desc' },
+      take: 50,
+      select: {
+        code: true, grade: true, qtyIn: true, qtyOut: true, qtyLock: true,
+        location: true, status: true, inAt: true,
+        batch: { select: { code: true, prodDate: true } },
+      },
+    }),
+    prisma.shipmentOrder.findMany({
+      orderBy: { requestedAt: 'desc' },
+      take: 25,
+      include: {
+        requestedBy: { select: { name: true } },
+        shippedBy: { select: { name: true } },
+        lines: { include: { stockLot: { select: { code: true, grade: true } } } },
+      },
+    }),
+    prisma.stockMove.findMany({
+      orderBy: { at: 'desc' },
+      take: 25,
+      select: {
+        type: true, qty: true, balance: true, refType: true, refCode: true,
+        actorName: true, at: true, note: true,
+        stockLot: { select: { code: true } },
+      },
+    }),
+  ]);
+
+  return { stockLots, orders, moves };
+}
+
+export async function getAiAdminSnapshot() {
+  const [users, auditLogs, totalAudits, lockedCount] = await Promise.all([
+    prisma.user.findMany({
+      orderBy: { createdAt: 'asc' },
+      select: {
+        loginName: true, name: true, empNo: true, dept: true, role: true,
+        status: true, failedAttempts: true, lockedAt: true, mustChangePassword: true, lastLoginAt: true,
+      },
+    }),
+    prisma.auditLog.findMany({
+      orderBy: { at: 'desc' },
+      take: 25,
+      select: {
+        at: true, actorName: true, actorRole: true, action: true,
+        targetType: true, targetRef: true, signed: true, reason: true,
+      },
+    }),
+    prisma.auditLog.count(),
+    prisma.user.count({ where: { lockedAt: { not: null } } }),
+  ]);
+
+  return { users, auditLogs, totalAudits, lockedCount };
+}
