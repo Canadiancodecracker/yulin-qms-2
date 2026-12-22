@@ -1,12 +1,12 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import {
   getParams, getPlan, getSpecIndex, getReportValues, evaluateBatch,
 } from '@/lib/queries';
 import { judge, specText, getSpec, formatValue, matchCustomer } from '@/lib/engine';
-import { can, FORM_NO } from '@/lib/constants';
+import { can, FORM_NO, HOME_PATH } from '@/lib/constants';
 import {
   Card, PageTitle, InfoBar, Tag, GradeTag, StatusTag, VerdictTag, Hint,
   Stepper, GradeBar, KV, Empty, fmtDate, fmtDateTime,
@@ -35,6 +35,10 @@ export default async function BatchDetail({
 }: { params: { code: string }; searchParams: { tab?: string } }) {
   const user = await requireUser();
   const code = decodeURIComponent(rp.code);
+  /* 本页含未放行批次、检测轮次与审计记录，只对质量岗位开放；
+     销售和仓库转到「批号查询」，那里只给已放行批次的报告值 */
+  if (!can(user.role, 'specView'))
+    redirect(can(user.role, 'query') ? `/sales?code=${encodeURIComponent(code)}` : HOME_PATH[user.role]);
   const tab = searchParams.tab ?? 'info';
 
   const batch = await prisma.batch.findUnique({

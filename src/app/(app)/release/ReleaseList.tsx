@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { prisma } from '@/lib/db';
-import { requireUser } from '@/lib/auth';
+import { requirePagePermission } from '@/lib/auth';
 import { getParams, evaluateBatches } from '@/lib/queries';
 import { can } from '@/lib/constants';
 import { Card, Kpi, PageTitle, Hint } from '@/components/ui';
@@ -8,7 +8,7 @@ import { BatchTable } from '@/components/BatchTable';
 import { TableTools } from '@/components/actions-ui';
 
 export async function ReleaseList({ kind }: { kind: 'pending' | 'done' | 'failed' }) {
-  const user = await requireUser();
+  const user = await requirePagePermission('specView');
   const params = await getParams();
   const where = kind === 'pending' ? { status: '待放行' }
     : kind === 'done' ? { status: '已放行' }

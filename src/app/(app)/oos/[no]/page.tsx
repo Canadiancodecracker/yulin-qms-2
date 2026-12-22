@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { prisma } from '@/lib/db';
-import { requireUser } from '@/lib/auth';
+import { requirePagePermission } from '@/lib/auth';
 import { can, OOS_CAUSES, OOS_DECISIONS, OOS_PHASES } from '@/lib/constants';
 import { Card, PageTitle, InfoBar, Tag, Hint, Stepper, fmtDateTime } from '@/components/ui';
 import { SignButton, ReasonButton } from '@/components/actions-ui';
@@ -10,7 +10,7 @@ import { oosRecordAction, oosRetestAction, oosDecideAction } from '@/app/actions
 export const dynamic = 'force-dynamic';
 
 export default async function OOSDetail({ params }: { params: { no: string } }) {
-  const user = await requireUser();
+  const user = await requirePagePermission('specView');
   const no = decodeURIComponent(params.no);
   const oos = await prisma.oOS.findUnique({
     where: { no },

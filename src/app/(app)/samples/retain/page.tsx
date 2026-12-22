@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/db';
-import { requireUser } from '@/lib/auth';
+import { requirePagePermission } from '@/lib/auth';
 import { Card, Kpi, PageTitle, Tag, Hint, fmtDate } from '@/components/ui';
 import { TableTools, ReasonButton } from '@/components/actions-ui';
 import { retainCheckAction } from '@/app/actions';
@@ -7,7 +7,7 @@ import { retainCheckAction } from '@/app/actions';
 export const dynamic = 'force-dynamic';
 
 export default async function RetainPage() {
-  await requireUser();
+  await requirePagePermission('specView');
   const retains = await prisma.sample.findMany({
     where: { type: '留样' },
     orderBy: { sampledAt: 'desc' },

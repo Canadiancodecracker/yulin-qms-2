@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/db';
-import { requireUser } from '@/lib/auth';
+import { requirePagePermission } from '@/lib/auth';
 import { getParams, evaluateBatches, getPlansBulk } from '@/lib/queries';
 import { Card, PageTitle } from '@/components/ui';
 import { BatchTable } from '@/components/BatchTable';
@@ -8,7 +8,7 @@ import { TableTools } from '@/components/actions-ui';
 export const dynamic = 'force-dynamic';
 
 export default async function SampleHistory() {
-  await requireUser();
+  await requirePagePermission('specView');
   const params = await getParams();
   const batches = await prisma.batch.findMany({
     orderBy: { prodDate: 'desc' },

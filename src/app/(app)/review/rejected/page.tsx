@@ -1,12 +1,12 @@
 import Link from 'next/link';
 import { prisma } from '@/lib/db';
-import { requireUser } from '@/lib/auth';
+import { requirePagePermission } from '@/lib/auth';
 import { Card, PageTitle, Empty, fmtDateTime } from '@/components/ui';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Rejected() {
-  await requireUser();
+  await requirePagePermission('specView');
   const events = await prisma.workflowEvent.findMany({
     where: { action: { in: ['退回修改', '拒绝放行'] } },
     orderBy: { createdAt: 'desc' },

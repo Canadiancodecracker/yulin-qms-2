@@ -1,12 +1,12 @@
 import Link from 'next/link';
 import { prisma } from '@/lib/db';
-import { requireUser } from '@/lib/auth';
+import { requirePagePermission } from '@/lib/auth';
 import { Card, Kpi, PageTitle, Tag, Hint, Empty, fmtDateTime } from '@/components/ui';
 
 export const dynamic = 'force-dynamic';
 
 export default async function OOSList() {
-  await requireUser();
+  await requirePagePermission('specView');
   const list = await prisma.oOS.findMany({
     orderBy: { foundAt: 'desc' },
     include: { batch: true, owner: true, decidedBy: true },

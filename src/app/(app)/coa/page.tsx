@@ -1,13 +1,13 @@
 import Link from 'next/link';
 import { prisma } from '@/lib/db';
-import { requireUser } from '@/lib/auth';
+import { requirePagePermission } from '@/lib/auth';
 import { Card, Kpi, PageTitle, GradeTag, Empty, fmtDate, fmtDateTime } from '@/components/ui';
 import { TableTools } from '@/components/actions-ui';
 
 export const dynamic = 'force-dynamic';
 
 export default async function CoaList() {
-  await requireUser();
+  await requirePagePermission('query');
   const list = await prisma.cOA.findMany({
     orderBy: { issuedAt: 'desc' }, include: { batch: true, approvedBy: true },
   });

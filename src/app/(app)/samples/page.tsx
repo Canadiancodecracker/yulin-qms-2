@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { prisma } from '@/lib/db';
-import { requireUser } from '@/lib/auth';
+import { requirePagePermission } from '@/lib/auth';
 import { can } from '@/lib/constants';
 import { getParams, evaluateBatches, getPlansBulk } from '@/lib/queries';
 import { computeTat } from '@/lib/engine';
@@ -11,7 +11,7 @@ import { TableTools } from '@/components/actions-ui';
 export const dynamic = 'force-dynamic';
 
 export default async function PendingSamples() {
-  const user = await requireUser();
+  const user = await requirePagePermission('specView');
   const params = await getParams();
   const batches = await prisma.batch.findMany({
     where: { status: { in: ['检验中', '已退回', '待分配', '复检中'] } },

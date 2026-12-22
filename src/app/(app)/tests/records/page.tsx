@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/db';
-import { requireUser } from '@/lib/auth';
+import { requirePagePermission } from '@/lib/auth';
 import { getParams } from '@/lib/queries';
 import { formatValue } from '@/lib/engine';
 import { Card, PageTitle, Tag, Hint, fmtDate } from '@/components/ui';
@@ -8,7 +8,7 @@ import { TableTools } from '@/components/actions-ui';
 export const dynamic = 'force-dynamic';
 
 export default async function Records() {
-  await requireUser();
+  await requirePagePermission('specView');
   const params = await getParams();
   const rows = await prisma.testResult.findMany({
     orderBy: [{ createdAt: 'desc' }], take: 500,

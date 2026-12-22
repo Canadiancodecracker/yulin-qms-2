@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { prisma } from '@/lib/db';
-import { requireUser } from '@/lib/auth';
+import { requirePagePermission } from '@/lib/auth';
+import { can } from '@/lib/constants';
 import { getParams, getPlan, getSpecIndex, getReportValues } from '@/lib/queries';
 import { judge, specText, getSpec, formatValue } from '@/lib/engine';
 import { Card, PageTitle, Tag, GradeTag, Hint, InfoBar, fmtDate } from '@/components/ui';
@@ -9,8 +10,9 @@ import { SalesSearch } from './SalesSearch';
 export const dynamic = 'force-dynamic';
 
 export default async function SalesQuery({ searchParams }: { searchParams: { code?: string } }) {
-  const user = await requireUser();
-  const isSales = user.role === '销售人员';
+  const user = await requirePagePermission('query');
+  /* 销售与仓库都不参与检验，只能查已放行批次 */
+  const isSales = !can(user.role, 'specView');
   const code = (searchParams.code ?? '').trim();
 
   const recent = await prisma.batch.findMany({
@@ -35,7 +37,7 @@ export default async function SalesQuery({ searchParams }: { searchParams: { cod
         <Hint tone="bad">
           未查询到批号 <b className="font-mono">{code}</b> 的{isSales ? '已放行' : ''}记录。<br />
           可能原因：① 批号输入有误；② 该批次尚未完成质量放行。<br />
-          {isSales && <>销售人员仅可查询<b>已放行</b>批次。</>}
+          {isSales && <>您的岗位仅可查询<b>已放行</b>批次。</>}
         </Hint>
       </Card>
     );
@@ -101,7 +103,7 @@ export default async function SalesQuery({ searchParams }: { searchParams: { cod
       <SalesSearch initial={code} recent={recent.map((r) => r.code)} />
       {body}
       {batch && (
-        <Hint>显示的检测结果为<b>修约后的 COA 报告值</b>，与正式质量证明书一致。销售人员不可修改任何质量数据。</Hint>
+        <Hint>显示的检测结果为<b>修约后的 COA 报告值</b>，与正式质量证明书一致。本页只读，不可修改任何质量数据。</Hint>
       )}
     </>
   );

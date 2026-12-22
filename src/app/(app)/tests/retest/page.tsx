@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { prisma } from '@/lib/db';
-import { requireUser } from '@/lib/auth';
+import { requirePagePermission } from '@/lib/auth';
 import { getParams } from '@/lib/queries';
 import { formatValue } from '@/lib/engine';
 import { Card, PageTitle, Tag, Hint, fmtDate } from '@/components/ui';
@@ -8,7 +8,7 @@ import { Card, PageTitle, Tag, Hint, fmtDate } from '@/components/ui';
 export const dynamic = 'force-dynamic';
 
 export default async function RetestPage() {
-  await requireUser();
+  await requirePagePermission('specView');
   const params = await getParams();
   const inProgress = await prisma.batch.findMany({ where: { status: '复检中' }, include: { samples: true } });
   const rounds = await prisma.testResult.findMany({

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { prisma } from '@/lib/db';
-import { requireUser } from '@/lib/auth';
+import { requirePagePermission } from '@/lib/auth';
 import { getParams, getReportValuesBulk } from '@/lib/queries';
 import { matchCustomer } from '@/lib/engine';
 import { Card, PageTitle, Tag, GradeTag, Hint, Empty } from '@/components/ui';
@@ -9,7 +9,7 @@ import { FilterBar } from '@/components/actions-ui';
 export const dynamic = 'force-dynamic';
 
 export default async function MatchPage({ searchParams }: { searchParams: { c?: string } }) {
-  await requireUser();
+  await requirePagePermission('query');
   const [params, customers] = await Promise.all([
     getParams(), prisma.customer.findMany({ include: { limits: true }, orderBy: { code: 'asc' } }),
   ]);

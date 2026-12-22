@@ -1,13 +1,13 @@
 import Link from 'next/link';
 import { prisma } from '@/lib/db';
-import { requireUser } from '@/lib/auth';
+import { requirePagePermission } from '@/lib/auth';
 import { Card, PageTitle, GradeTag, Empty, fmtDate, fmtDateTime } from '@/components/ui';
 import { TableTools } from '@/components/actions-ui';
 
 export const dynamic = 'force-dynamic';
 
 export default async function SalesCoa() {
-  await requireUser();
+  await requirePagePermission('query');
   const coas = await prisma.cOA.findMany({
     where: { batch: { status: '已放行' } },
     orderBy: { issuedAt: 'desc' }, include: { batch: true },

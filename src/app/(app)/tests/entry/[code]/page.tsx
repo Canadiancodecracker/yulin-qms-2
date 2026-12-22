@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { prisma } from '@/lib/db';
-import { requireUser } from '@/lib/auth';
+import { requirePagePermission } from '@/lib/auth';
 import { getParams, getPlan, getReportValues, getCurrentSpecVersion } from '@/lib/queries';
 import { computeTat } from '@/lib/engine';
 import { GRADES, FORM_NO } from '@/lib/constants';
@@ -14,7 +14,7 @@ import {
 export const dynamic = 'force-dynamic';
 
 export default async function EntryPage({ params: rp }: { params: { code: string } }) {
-  await requireUser();
+  await requirePagePermission('entry');
   const code = decodeURIComponent(rp.code);
   const batch = await prisma.batch.findUnique({
     where: { code },

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { prisma } from '@/lib/db';
-import { requireUser } from '@/lib/auth';
+import { requirePagePermission } from '@/lib/auth';
 import { getParams, getPlan, getSpecIndex, getReportValues } from '@/lib/queries';
 import { judge, specText, getSpec, formatValue } from '@/lib/engine';
 import { COMPANY, COMPANY_EN, FORM_NO } from '@/lib/constants';
@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic';
 export default async function CoaView({ params: rp, searchParams }: {
   params: { no: string }; searchParams: { tpl?: string };
 }) {
-  await requireUser();
+  await requirePagePermission('query');
   const no = decodeURIComponent(rp.no);
   const coa = await prisma.cOA.findUnique({
     where: { no },

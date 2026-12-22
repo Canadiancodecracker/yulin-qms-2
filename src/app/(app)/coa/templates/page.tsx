@@ -1,12 +1,12 @@
 import { prisma } from '@/lib/db';
-import { requireUser } from '@/lib/auth';
+import { requirePagePermission } from '@/lib/auth';
 import { getParams } from '@/lib/queries';
 import { Card, PageTitle, Tag, Hint } from '@/components/ui';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Templates() {
-  await requireUser();
+  await requirePagePermission('specView');
   const [tpls, params, coas] = await Promise.all([
     prisma.cOATemplate.findMany({ orderBy: { name: 'asc' } }),
     getParams(),

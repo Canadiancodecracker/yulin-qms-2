@@ -1,22 +1,26 @@
 import Link from 'next/link';
 import { prisma } from '@/lib/db';
-import { requireUser } from '@/lib/auth';
+import { requirePagePermission } from '@/lib/auth';
+import { can } from '@/lib/constants';
 import { Card, PageTitle, Empty, Tag } from '@/components/ui';
 
 export const dynamic = 'force-dynamic';
 
 export default async function SearchPage({ searchParams }: { searchParams: { q?: string } }) {
-  await requireUser();
+  const user = await requirePagePermission('query');
+  const quality = can(user.role, 'specView');   // 非质量岗位只搜得到已放行批次
   const q = (searchParams.q ?? '').trim();
   if (!q) return <><PageTitle title="全局搜索" /><Empty>请输入搜索关键词</Empty></>;
 
   const [batches, coas, oos, customers] = await Promise.all([
-    prisma.batch.findMany({ where: { code: { contains: q } }, take: 20, include: { samples: true } }),
+    prisma.batch.findMany({ where: { code: { contains: q }, ...(quality ? {} : { status: '已放行' }) }, take: 20, include: { samples: true } }),
     prisma.cOA.findMany({ where: { no: { contains: q } }, take: 10, include: { batch: true } }),
-    prisma.oOS.findMany({ where: { no: { contains: q } }, take: 10, include: { batch: true } }),
+    quality ? prisma.oOS.findMany({ where: { no: { contains: q } }, take: 10, include: { batch: true } }) : [],
     prisma.customer.findMany({ where: { OR: [{ name: { contains: q } }, { shortName: { contains: q } }] }, take: 10 }),
   ]);
-  const samples = await prisma.sample.findMany({ where: { code: { contains: q } }, take: 10, include: { batch: true } });
+  const samples = quality
+    ? await prisma.sample.findMany({ where: { code: { contains: q } }, take: 10, include: { batch: true } })
+    : [];
   const total = batches.length + coas.length + oos.length + customers.length + samples.length;
 
   return (

@@ -1,13 +1,13 @@
 import Link from 'next/link';
 import { prisma } from '@/lib/db';
-import { requireUser } from '@/lib/auth';
+import { requirePagePermission } from '@/lib/auth';
 import { getParams, evaluateBatches, getPlansBulk } from '@/lib/queries';
 import { computeTat } from '@/lib/engine';
 import { Card, Kpi, PageTitle, Tag, Hint } from '@/components/ui';
 import { can } from '@/lib/constants';
 
 export async function TaskList({ mine }: { mine: boolean }) {
-  const user = await requireUser();
+  const user = await requirePagePermission('specView');
   const params = await getParams();
 
   const batches = await prisma.batch.findMany({
