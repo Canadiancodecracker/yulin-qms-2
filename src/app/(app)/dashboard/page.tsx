@@ -83,8 +83,7 @@ export default async function Dashboard() {
 
       <Hint>
         <b>演示指引</b>：
-        <b>① 正常流程</b> — 以 <code>analyst</code> 登录 → 我的检验任务 → 批次 <b>NX-2026-S1-P030</b> 录入结果 → 提交审核（PIN 123456）→
-        换 <code>supervisor</code> 审核 → 换 <code>qamanager</code> 放行 → 换 <code>sales</code> 查询批号与 COA。
+        <b>① 询问 AI</b> — 点右下角「AI 助手」，问「<b>NX-2026-S1-P029</b> 为什么还不能放行？还缺哪些证据？」→ 查看查询步骤，点开来源核对。
         <b> ② 降级演示（非 OOS）</b> — 批次 <b>NX-2026-S1-P027</b> 三聚氰胺 520 ppm，目标医药级 → 系统判为<b>优级品·降级建议</b>。
         <b> ③ 真 OOS 演示</b> — 批次 <b>NX-2026-S1-P029</b> 双氰胺 99.42% 低于最低标准 → OOS 调查 → 复检 → 首检值永久保留 → 经理最终决定。
       </Hint>

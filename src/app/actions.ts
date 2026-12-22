@@ -1047,6 +1047,8 @@ export async function unlockUserAction(fd: FormData): Promise<Result> {
 /* ---------- 本人修改密码 ---------- */
 export async function changeOwnPasswordAction(fd: FormData): Promise<Result> {
   const u = await requireUser();
+  /* 评审期间账号由多位专家共用，一人改密其他人就进不来 */
+  if (process.env.LOCK_SHARED_PASSWORDS === '1') return fail('评审期间账号为多人共用，暂不能修改密码');
   const oldPw = String(fd.get('oldPassword') ?? '');
   const newPw = String(fd.get('newPassword') ?? '');
   const confirm = String(fd.get('confirm') ?? '');

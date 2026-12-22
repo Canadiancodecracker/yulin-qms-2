@@ -66,7 +66,6 @@ export function SignButton({
               <div className="mt-3.5">
                 <label className="lbl">
                   请输入您的登录密码 / PIN 完成电子签名
-                  <span className="text-ink-3">（演示凭据：123456）</span>
                 </label>
                 <input name="credential" type="password" required autoFocus autoComplete="off"
                        className="fi w-[190px] tracking-[5px] text-center" placeholder="••••••" />
