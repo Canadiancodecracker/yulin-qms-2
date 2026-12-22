@@ -6,6 +6,7 @@
    - 带 noprint 类名，打印 COA 或管理报告时自动隐藏
    ============================================================ */
 import { useState, useRef, useEffect, type ReactNode } from 'react';
+import Link from 'next/link';
 import type { Role } from '@/lib/constants';
 import { ROLE_QUICK_PROMPTS } from '@/lib/ai-prompts';
 
@@ -13,6 +14,54 @@ interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
+  steps?: Step[];
+  check?: { queries: number; total: number; missing: string[] };
+}
+
+/** 智能体的一次只读查询 */
+interface Step {
+  id: string;
+  title: string;
+  state: 'running' | 'done' | 'failed';
+  summary?: string;
+  sources?: { label: string; href: string }[];
+}
+
+/* ---------- 查询过程：查了什么、结果多少、去哪核对 ---------- */
+function StepList({ steps }: { steps: Step[] }) {
+  return (
+    <ol className="mb-2 pb-2 border-b border-line-2 space-y-1" aria-label="查询过程">
+      {steps.map((s) => (
+        <li key={s.id} className="text-[11.5px] leading-[1.5] flex gap-1.5">
+          <span className={`shrink-0 font-semibold ${s.state === 'done' ? 'text-ok' : s.state === 'failed' ? 'text-bad' : 'text-ink-3 animate-pulse'}`}>
+            {s.state === 'done' ? '✓' : s.state === 'failed' ? '×' : '…'}
+          </span>
+          <span className="text-ink-3">
+            <b className="text-ink-2 font-semibold">{s.title}</b>
+            {s.summary && <>：{s.summary}</>}
+            {s.sources?.map((x) => (
+              <Link key={x.href} href={x.href} className="ml-1.5 text-pri hover:underline whitespace-nowrap">
+                {x.label} ↗
+              </Link>
+            ))}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function CheckLine({ check }: { check: NonNullable<ChatMessage['check']> }) {
+  if (!check.total) return null;
+  return check.missing.length ? (
+    <div className="mt-2 pt-1.5 border-t border-line-2 text-[11px] text-bad">
+      以下编号未在本轮查询结果中出现，请勿直接引用：{check.missing.join('、')}
+    </div>
+  ) : (
+    <div className="mt-2 pt-1.5 border-t border-line-2 text-[11px] text-ok">
+      编号核对：回答中的 {check.total} 个业务编号均与系统记录或您的提问一致
+    </div>
+  );
 }
 
 /* ---------- 轻量级安全 Markdown 渲染（支持表格、加粗、行内代码、列表、标题） ---------- */
@@ -235,6 +284,9 @@ export function AiAssistant({ role, userName }: { role: Role; userName: string }
       const decoder = new TextDecoder();
       let buffer = '';
       let acc = '';
+      let steps: Step[] = [];
+      const patch = (p: Partial<ChatMessage>) =>
+        setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, ...p } : m)));
 
       while (true) {
         const { done, value } = await reader.read();
@@ -249,17 +301,25 @@ export function AiAssistant({ role, userName }: { role: Role; userName: string }
           const payload = line.slice(5).trim();
           if (payload === '[DONE]') break;
           try {
-            const parsed = JSON.parse(payload) as { delta?: string; error?: string };
+            const parsed = JSON.parse(payload) as {
+              delta?: string; error?: string; reset?: boolean; step?: Step; check?: ChatMessage['check'];
+            };
             if (parsed.error) {
               setError(parsed.error);
               break;
             }
+            if (parsed.reset) { acc = ''; patch({ content: '' }); }
+            if (parsed.step) {
+              const { step } = parsed;
+              steps = steps.some((x) => x.id === step.id)
+                ? steps.map((x) => (x.id === step.id ? step : x))
+                : [...steps, step];
+              patch({ steps });
+            }
+            if (parsed.check) patch({ check: parsed.check });
             if (parsed.delta) {
               acc += parsed.delta;
-              const snap = acc;
-              setMessages((prev) =>
-                prev.map((m) => (m.id === assistantId ? { ...m, content: snap } : m)),
-              );
+              patch({ content: acc });
             }
           } catch {
             // 忽略解析异常行
@@ -327,7 +387,7 @@ export function AiAssistant({ role, userName }: { role: Role; userName: string }
       {/* 右侧滑出对话抽屉 */}
       {open && (
         <aside
-          className="fixed inset-y-0 right-0 z-[700] w-[460px] max-w-full bg-white border-l border-line
+          className="fixed inset-y-0 right-0 z-[700] w-[520px] max-w-full bg-white border-l border-line
                      shadow-2xl flex flex-col"
           aria-label="AI 质量助手对话抽屉"
         >
@@ -342,7 +402,7 @@ export function AiAssistant({ role, userName }: { role: Role; userName: string }
               </svg>
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-[13.5px] font-semibold leading-tight text-ink">AI 质量助手</div>
+              <div className="text-[13.5px] font-semibold leading-tight text-ink">AI 质量智能体</div>
               <div className="text-[11px] text-pri font-medium mt-0.5 truncate">
                 当前视角：{role} · Qwen4-Max
               </div>
@@ -374,8 +434,8 @@ export function AiAssistant({ role, userName }: { role: Role; userName: string }
                   你好，{userName}
                 </div>
                 <p className="text-[12px] text-ink-3 leading-relaxed mb-3">
-                  我已接入系统实时数据，并严格按「<b className="text-ink-2">{role}</b>」权限隔离。
-                  您可以直接提问，或点击下方快捷问题开始分析：
+                  我会自己判断要查哪些记录，逐步列出查询过程和来源，再给出结论。
+                  只能查询「<b className="text-ink-2">{role}</b>」岗位有权查看的数据。
                 </p>
                 <div className="flex flex-col gap-1.5">
                   {quickPrompts.map((q) => (
@@ -407,10 +467,14 @@ export function AiAssistant({ role, userName }: { role: Role; userName: string }
                   >
                     {m.role === 'user' ? (
                       m.content
-                    ) : m.content ? (
-                      <MarkdownView text={m.content} />
                     ) : (
-                      <span className="text-[12px] text-ink-3 animate-pulse">正在结合实时数据分析…</span>
+                      <>
+                        {!!m.steps?.length && <StepList steps={m.steps} />}
+                        {m.content
+                          ? <MarkdownView text={m.content} />
+                          : <span className="text-[12px] text-ink-3 animate-pulse">{m.steps?.length ? '正在分析查询结果…' : '正在判断需要查询哪些记录…'}</span>}
+                        {m.check && <CheckLine check={m.check} />}
+                      </>
                     )}
                   </div>
                 </div>
@@ -485,7 +549,7 @@ export function AiAssistant({ role, userName }: { role: Role; userName: string }
               )}
             </div>
             <div className="text-[10.5px] text-ink-3 mt-1.5 flex items-center justify-between">
-              <span>仅限只读分析 · 不执行写库或电子签名操作</span>
+              <span>只读查询 · 审核、放行和签名由人完成</span>
               <span className="font-mono">Qwen4-Max</span>
             </div>
           </form>
