@@ -24,6 +24,11 @@ function fmtYmd(d: Date | null | undefined): string {
   return d ? d.toISOString().slice(0, 10) : '—';
 }
 
+/** 吨数与库存模块口径一致：保留至 3 位小数，避免 31.85 吨被显示为 31.8 吨 */
+function fmtTon(n: number): string {
+  return String(Number(n.toFixed(3)));
+}
+
 function buildSpecMatrixSummary(
   params: { code: string; name: string; unit: string; direction: string }[],
   specIndex: ReturnType<typeof import('./engine').buildSpecIndex>,
@@ -83,18 +88,18 @@ export async function buildRoleScopedContext(user: SessionUser): Promise<string>
     return [
       header,
       '【数据范围】仓库管理员视角：仅包含成品库存、库位、出库单与库存流水；不含未放行检验数据、OOS 或原料化验记录。',
-      `【库存汇总】在库/冻结批次 ${stockLots.length} 个，总可用量 ${totalAvail.toFixed(1)} 吨；待出库订单 ${pendingOrders.length} 张。`,
+      `【库存汇总】在库/冻结批次 ${stockLots.length} 个，总可用量 ${fmtTon(totalAvail)} 吨；待出库订单 ${pendingOrders.length} 张。`,
       '【按等级可用库存】',
-      ...Object.entries(byGrade).map(([g, v]) => `- ${g}: ${v.lots} 批，可用 ${v.avail.toFixed(1)} 吨，已预留 ${v.lock.toFixed(1)} 吨`),
+      ...Object.entries(byGrade).map(([g, v]) => `- ${g}: ${v.lots} 批，可用 ${fmtTon(v.avail)} 吨，已预留 ${fmtTon(v.lock)} 吨`),
       '【在库/冻结库存明细（前 25 条）】',
       ...stockLots.slice(0, 25).map((s) => {
         const avail = Math.max(0, s.qtyIn - s.qtyOut - s.qtyLock);
-        return `- ${s.code} (批号 ${s.batch.code}) | ${s.grade} | 状态:${s.status} | 库位:${s.location ?? '未分配'} | 入库:${s.qtyIn}t 已发:${s.qtyOut}t 预留:${s.qtyLock}t 可用:${avail.toFixed(1)}t`;
+        return `- ${s.code} (批号 ${s.batch.code}) | ${s.grade} | 状态:${s.status} | 库位:${s.location ?? '未分配'} | 入库:${s.qtyIn}t 已发:${s.qtyOut}t 预留:${s.qtyLock}t 可用:${fmtTon(avail)}t`;
       }),
       '【出库单列表（最近 15 张）】',
       ...orders.slice(0, 15).map((o) => {
         const qty = o.lines.reduce((s, l) => s + l.qty, 0);
-        return `- ${o.code} | 客户:${o.customerName} | 状态:${o.status} | 下单:${o.requestedBy.name} | 合计:${qty.toFixed(1)}t | 申请日期:${fmtYmd(o.requestedAt)}`;
+        return `- ${o.code} | 客户:${o.customerName} | 状态:${o.status} | 下单:${o.requestedBy.name} | 合计:${fmtTon(qty)}t | 申请日期:${fmtYmd(o.requestedAt)}`;
       }),
       '【最近库存流水（前 15 条）】',
       ...moves.slice(0, 15).map((m) => `- ${m.at.toISOString().replace('T', ' ').slice(0, 16)} | ${m.stockLot.code} | ${m.type} ${m.qty > 0 ? '+' : ''}${m.qty}t (余额 ${m.balance}t) | ${m.actorName} | ${m.refCode ?? ''}`),
@@ -111,7 +116,7 @@ export async function buildRoleScopedContext(user: SessionUser): Promise<string>
     return [
       header,
       '【数据范围】销售人员视角：仅包含已放行批次、正式报告值(isReportable=true)、当前可用库存（可用量=入库量−已出库量−预留量）、客户规格及您本人的出库单；绝不包含未放行批次、内部 OOS、原料检测或其他销售员的订单。',
-      `【当前可用库存（共 ${availableLots.length} 批，合计 ${availableLots.reduce((a, b) => a + b.avail, 0).toFixed(1)} 吨）】`,
+      `【当前可用库存（共 ${availableLots.length} 批，合计 ${fmtTon(availableLots.reduce((a, b) => a + b.avail, 0))} 吨）】`,
       ...availableLots.slice(0, 30).map((s) => {
         const v = reportableValues[s.batch.id] ?? {};
         return `- ${s.batch.code} (库号 ${s.code}) | 等级:${s.grade} | 可用:${s.avail}t (入${s.qtyIn}/出${s.qtyOut}/锁${s.qtyLock}) | 库位:${s.location ?? '—'} | 报告值: DCDA=${v.DCDA ?? '—'}% CA=${v.CA ?? '—'}ppm MEL=${v.MEL ?? '—'}ppm LOD=${v.LOD ?? '—'}%`;
@@ -134,7 +139,7 @@ export async function buildRoleScopedContext(user: SessionUser): Promise<string>
         ? myOrders.map((o) => {
             const qty = o.lines.reduce((s, l) => s + l.qty, 0);
             const lots = o.lines.map((l) => `${l.stockLot.batch.code}(${l.qty}t)`).join('、');
-            return `- ${o.code} | 客户:${o.customerName} | 状态:${o.status} | 合计:${qty.toFixed(1)}t | 明细:${lots} | 申请:${fmtYmd(o.requestedAt)}`;
+            return `- ${o.code} | 客户:${o.customerName} | 状态:${o.status} | 合计:${fmtTon(qty)}t | 明细:${lots} | 申请:${fmtYmd(o.requestedAt)}`;
           })
         : ['- 暂无您提交的出库单']),
     ].join('\n');
@@ -241,7 +246,7 @@ export async function buildRoleScopedContext(user: SessionUser): Promise<string>
   if (isManager) {
     const totalAvail = stockLots.reduce((s, l) => s + Math.max(0, l.qtyIn - l.qtyOut - l.qtyLock), 0);
     sections.push(
-      `【库存概览（仅经理可见）】在库 ${stockLots.length} 批，可用总量 ${totalAvail.toFixed(1)} 吨，待出库单 ${pendingShips} 张。`,
+      `【库存概览（仅经理可见）】在库 ${stockLots.length} 批，可用总量 ${fmtTon(totalAvail)} 吨，待出库单 ${pendingShips} 张。`,
     );
   }
 
